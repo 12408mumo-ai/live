@@ -5,6 +5,11 @@ import { GoldButton, Divider } from '../components/ui';
 interface IntroSceneProps {
   name: string;
   onOpen: () => void;
+  /** Full intro heading (already includes the name). Defaults to the romantic greeting. */
+  title?: string;
+  /** Intro message paragraph. Defaults to the romantic wording. */
+  introMessage?: string;
+  openLabel?: string;
 }
 
 const container = {
@@ -16,7 +21,7 @@ const item = {
   show: { opacity: 1, y: 0, transition: { duration: 0.9, ease: [0.22, 1, 0.36, 1] as const } },
 };
 
-export default function IntroScene({ name, onOpen }: IntroSceneProps) {
+export default function IntroScene({ name, onOpen, title, introMessage, openLabel }: IntroSceneProps) {
   return (
     <section className="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden px-6 py-20 text-center">
       {/* soft golden glows */}
@@ -56,28 +61,45 @@ export default function IntroScene({ name, onOpen }: IntroSceneProps) {
           variants={item}
           className="font-display text-[2.6rem] leading-[1.08] sm:text-6xl md:text-7xl"
         >
-          <span className="text-ivory">Hello, </span>
-          <span className="text-gold-gradient gold-glow-text italic">{name}…</span>
+          {title ? (
+            <span className="text-gold-gradient gold-glow-text italic">{title}</span>
+          ) : (
+            <>
+              <span className="text-ivory">Hello, </span>
+              <span className="text-gold-gradient gold-glow-text italic">{name}…</span>
+            </>
+          )}
         </motion.h1>
 
         <motion.div variants={item} className="mt-8 w-full">
           <Divider />
         </motion.div>
 
-        <motion.p
-          variants={item}
-          className="mt-8 max-w-md font-letter text-[1.45rem] italic leading-snug text-ivory/90 sm:text-2xl"
-        >
-          Someone has something special to tell you.
-        </motion.p>
-        <motion.p variants={item} className="mt-3 max-w-md text-base leading-relaxed text-muted sm:text-lg">
-          Take a moment, relax, and let your heart read these words.
-        </motion.p>
+        {introMessage ? (
+          <motion.p
+            variants={item}
+            className="mt-8 max-w-md font-letter text-[1.45rem] italic leading-snug text-ivory/90 sm:text-2xl"
+          >
+            {introMessage}
+          </motion.p>
+        ) : (
+          <>
+            <motion.p
+              variants={item}
+              className="mt-8 max-w-md font-letter text-[1.45rem] italic leading-snug text-ivory/90 sm:text-2xl"
+            >
+              Someone has something special to tell you.
+            </motion.p>
+            <motion.p variants={item} className="mt-3 max-w-md text-base leading-relaxed text-muted sm:text-lg">
+              Take a moment, relax, and let your heart read these words.
+            </motion.p>
+          </>
+        )}
 
         <motion.div variants={item} className="mt-10">
           <GoldButton onClick={onOpen} className="min-h-[56px] px-9 text-lg">
             <MailOpen className="h-5 w-5" aria-hidden="true" />
-            Open My Letter
+            {openLabel ?? 'Open My Letter'}
             <Heart className="h-5 w-5" style={{ fill: 'rgb(var(--color-btn-text))' }} aria-hidden="true" />
           </GoldButton>
         </motion.div>

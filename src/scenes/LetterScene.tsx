@@ -1,5 +1,6 @@
 import { motion, useReducedMotion } from 'framer-motion';
-import { Heart, Sparkles } from 'lucide-react';
+import { CalendarDays, Clock, Heart, MapPin, Sparkles, Trophy } from 'lucide-react';
+import type { OccasionDetails } from '../lib/occasions';
 import { GoldButton, Divider } from '../components/ui';
 
 interface LetterSceneProps {
@@ -7,9 +8,21 @@ interface LetterSceneProps {
   poem: string;
   customMessage: string | null;
   onContinue: () => void;
+  letterTitle?: string;
+  continueLabel?: string;
+  details?: OccasionDetails | null;
 }
 
-export default function LetterScene({ name, poem, customMessage, onContinue }: LetterSceneProps) {
+const DETAIL_ROWS: { key: keyof OccasionDetails; label: string; icon: typeof CalendarDays }[] = [
+  { key: 'eventName', label: 'Event', icon: Sparkles },
+  { key: 'achievement', label: 'Celebrating', icon: Trophy },
+  { key: 'date', label: 'Date', icon: CalendarDays },
+  { key: 'time', label: 'Time', icon: Clock },
+  { key: 'location', label: 'Location', icon: MapPin },
+  { key: 'activity', label: 'Activity', icon: Heart },
+];
+
+export default function LetterScene({ name, poem, customMessage, onContinue, letterTitle, continueLabel, details }: LetterSceneProps) {
   const reduceMotion = useReducedMotion();
   const lines = poem.split('\n');
   const buttonDelay = reduceMotion ? 0.2 : Math.min(1.4 + lines.length * 0.3, 4.8);
@@ -43,8 +56,40 @@ export default function LetterScene({ name, poem, customMessage, onContinue }: L
           transition={{ duration: 0.7 }}
           className="mb-8 text-center font-display text-2xl italic text-gold-light sm:text-3xl"
         >
-          For {name}, with all my heart
+          {letterTitle ?? `For ${name}, with all my heart`}
         </motion.p>
+
+        {details && DETAIL_ROWS.some((row) => details[row.key]?.trim()) ? (
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8, delay: 0.35 }}
+            className="mb-6 w-full rounded-[1.5rem] border border-gold/30 bg-coal/85 p-5 shadow-card backdrop-blur"
+            aria-label="Occasion details"
+          >
+            <p className="mb-3 text-center text-[11px] font-semibold uppercase tracking-[0.3em] text-gold/85">
+              The details
+            </p>
+            <dl className="space-y-2.5">
+              {DETAIL_ROWS.filter((row) => details[row.key]?.trim()).map((row) => (
+                <div key={row.key} className="flex items-center gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gold/35 bg-gold/10">
+                    <row.icon className="h-4 w-4 text-gold-light" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">{row.label}</dt>
+                    <dd className="truncate font-display text-base text-ivory">{details[row.key]}</dd>
+                  </div>
+                </div>
+              ))}
+            </dl>
+            {details.description?.trim() ? (
+              <p className="mt-4 border-t border-gold/15 pt-3 text-center font-letter text-lg italic leading-relaxed text-muted">
+                {details.description}
+              </p>
+            ) : null}
+          </motion.div>
+        ) : null}
 
         <motion.article
           initial={{ opacity: 0, y: 30 }}
@@ -104,7 +149,7 @@ export default function LetterScene({ name, poem, customMessage, onContinue }: L
         >
           <GoldButton onClick={onContinue} className="min-h-[56px] px-8 text-base sm:text-lg">
             <Sparkles className="h-5 w-5" aria-hidden="true" />
-            There’s Something I Want To Ask You…
+            {continueLabel ?? 'There’s Something I Want To Ask You…'}
           </GoldButton>
           <p className="text-xs text-muted/80">take your time — no rush at all</p>
         </motion.div>

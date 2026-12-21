@@ -9,19 +9,27 @@ import {
   Eye,
   Feather,
   Heart,
+  Cake,
+  CalendarDays,
+  Gift,
+  Handshake,
   Loader2,
+  MessageCircle,
   Monitor,
   Palette,
   RefreshCw,
   RotateCcw,
   Save,
+  Snowflake,
   Smartphone,
   Sparkles,
+  Ticket,
   Trash2,
+  Trophy,
 } from 'lucide-react';
 import { createProposal, getProposalById, updateProposal } from '../../lib/proposalService';
 import { generatePoem, proposalPath, slugifyName, tidyName } from '../../lib/poem';
-import { proposalLinkPath, proposalUrl } from '../../lib/linkPayload';
+import { proposalLinkPath, proposalLongUrl, proposalUrl } from '../../lib/linkPayload';
 import {
   DEFAULT_THEME,
   PRESET_LIST,
@@ -34,6 +42,16 @@ import {
   type ThemeId,
 } from '../../lib/theme';
 import ThemePreview from '../../components/ThemePreview';
+import {
+  DEFAULT_OCCASION_ID,
+  OCCASION_CATEGORIES,
+  generateOccasionContent,
+  getOccasionTemplate,
+  templatesByCategory,
+  type ExperienceContent,
+  type OccasionCategoryId,
+  type OccasionDetails,
+} from '../../lib/occasions';
 import { copyText } from '../../lib/clipboard';
 import { Divider, GoldButton, inputClassName } from '../../components/ui';
 import type { Proposal } from '../../lib/types';
@@ -84,6 +102,48 @@ const COLOR_FIELDS: { key: keyof ThemeConfig; label: string }[] = [
   { key: 'particle', label: 'Celebration particle color' },
 ];
 
+const CATEGORY_ICONS: Record<OccasionCategoryId, typeof Heart> = {
+  romantic: Heart,
+  birthday: Cake,
+  holidays: Snowflake,
+  date: CalendarDays,
+  congratulations: Trophy,
+  events: Ticket,
+  appreciation: Handshake,
+  apology: MessageCircle,
+  'just-because': Gift,
+  custom: Sparkles,
+};
+
+const CATEGORY_ACCENTS: Record<OccasionCategoryId, string> = {
+  romantic: '#E11D48',
+  birthday: '#F2A7BB',
+  holidays: '#7DD3FC',
+  date: '#F5DE9A',
+  congratulations: '#34D399',
+  events: '#A78BFA',
+  appreciation: '#FDBA74',
+  apology: '#FDA4AF',
+  'just-because': '#F9A8D4',
+  custom: '#D4AF37',
+};
+
+function initialContent(): ExperienceContent {
+  const g = generateOccasionContent(DEFAULT_OCCASION_ID, '', {});
+  return {
+    introMessage: g.introMessage,
+    letterTitle: g.letterTitle,
+    question: g.question,
+    yesLabel: g.yesLabel,
+    noLabel: g.noLabel,
+    declineLabel: g.declineLabel,
+    openLabel: g.openLabel,
+    continueLabel: g.continueLabel,
+    closingTitle: g.closingTitle,
+    closingMessage: g.closingMessage,
+  };
+}
+
 export default function ProposalForm() {
   const { id } = useParams<{ id?: string }>();
   const isEdit = Boolean(id);
@@ -95,12 +155,22 @@ export default function ProposalForm() {
   const [variant, setVariant] = useState(0);
   const poemEditedRef = useRef(false);
 
+  // occasion selection + details + editable experience texts
+  const [occasionId, setOccasionId] = useState<string>(DEFAULT_OCCASION_ID);
+  const [occasionCategory, setOccasionCategory] = useState<OccasionCategoryId>('romantic');
+  const [details, setDetails] = useState<OccasionDetails>({});
+  const [content, setContent] = useState<ExperienceContent>(() => initialContent());
+  const contentEditedRef = useRef<Record<string, boolean>>({});
+  const themeTouchedRef = useRef(false);
+  const template = getOccasionTemplate(occasionId);
+
   const [loadingExisting, setLoadingExisting] = useState(isEdit);
   const [notFound, setNotFound] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<Proposal | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copiedLong, setCopiedLong] = useState(false);
 
   // theme customization
   const [theme, setTheme] = useState<ThemeConfig>(() => cloneTheme(DEFAULT_THEME));
@@ -123,7 +193,15 @@ export default function ProposalForm() {
           setCustomMessage(existing.custom_message ?? '');
           setPoem(existing.personalized_poem);
           setTheme(normalizeTheme(existing.theme));
+          setOccasionId(existing.occasion || DEFAULT_OCCASION_ID);
+          setOccasionCategory(getOccasionTemplate(existing.occasion).category);
+          setDetails(existing.occasionDetails ?? {});
+          setContent({
+            ...initialContent(),
+            ...(existing.content ?? {}),
+          });
           poemEditedRef.current = true;
+          contentEditedRef.current = { intro: true, closing: true, question: true, labels: true };
         }
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : 'Could not load that proposal.');
@@ -136,9 +214,71 @@ export default function ProposalForm() {
     };
   }, [id]);
 
+  /** Re-apply template texts for fields the admin hasn't hand-edited. */
+  const applyTemplateTexts = (forName: string, forDetails: OccasionDetails, targetId: string, force = false) => {
+    const generated = generateOccasionContent(targetId, tidyName(forName), forDetails);
+    const edited = contentEditedRef.current;
+    if (force || !poemEditedRef.current) {
+      if (targetId === DEFAULT_OCCASION_ID) {
+        // classic romantic uses the legacy poem generator + variant cycling
+        setPoem(generatePoem(tidyName(forName), variant));
+      } else {
+        setPoem(generated.poem);
+      }
+    }
+    setContent((prev) => ({
+      ...prev,
+      ...(force || !edited.intro ? { introMessage: generated.introMessage, letterTitle: generated.letterTitle } : {}),
+      ...(force || !edited.question
+        ? { question: generated.question, yesLabel: generated.yesLabel, noLabel: generated.noLabel, declineLabel: generated.declineLabel }
+        : {}),
+      ...(force || !edited.labels ? { openLabel: generated.openLabel, continueLabel: generated.continueLabel } : {}),
+      ...(force || !edited.closing ? { closingTitle: generated.closingTitle, closingMessage: generated.closingMessage } : {}),
+    }));
+  };
+
+  const selectOccasionCategory = (category: OccasionCategoryId) => {
+    setOccasionCategory(category);
+  };
+
+  const selectOccasion = (id: string) => {
+    setOccasionId(id);
+    const nextTemplate = getOccasionTemplate(id);
+    setOccasionCategory(nextTemplate.category);
+    if (!themeTouchedRef.current && nextTemplate.suggestedTheme) {
+      setTheme(cloneTheme(PRESETS[nextTemplate.suggestedTheme]));
+    }
+    // a new occasion means fresh texts throughout
+    contentEditedRef.current = {};
+    poemEditedRef.current = false;
+    applyTemplateTexts(name, details, id, true);
+    setSaved(null);
+  };
+
+  const handleDetailChange = (key: keyof OccasionDetails, value: string) => {
+    const next = { ...details, [key]: value };
+    setDetails(next);
+    applyTemplateTexts(name, next, occasionId);
+    setSaved(null);
+  };
+
+  const updateContentField = (field: keyof ExperienceContent, value: string, group: string) => {
+    contentEditedRef.current[group] = true;
+    setContent((prev) => ({ ...prev, [field]: value }));
+    setSaved(null);
+  };
+
   const regeneratePoem = (nextVariant: number) => {
     const clean = tidyName(name);
     if (!clean) return;
+    if (occasionId !== DEFAULT_OCCASION_ID) {
+      contentEditedRef.current = {};
+      poemEditedRef.current = false;
+      applyTemplateTexts(clean, details, occasionId, true);
+      setVariant(nextVariant);
+      setSaved(null);
+      return;
+    }
     setVariant(nextVariant);
     setPoem(generatePoem(clean, nextVariant));
     poemEditedRef.current = false;
@@ -148,9 +288,9 @@ export default function ProposalForm() {
   const handleNameChange = (value: string) => {
     setName(value);
     setSaved(null);
-    // Keep an untouched, auto-generated poem in sync with the name.
-    if (!poemEditedRef.current && !!value.trim()) {
-      setPoem(generatePoem(tidyName(value), variant));
+    // Keep untouched, auto-generated texts in sync with the name.
+    if (value.trim()) {
+      applyTemplateTexts(value, details, occasionId);
     }
   };
 
@@ -167,12 +307,14 @@ export default function ProposalForm() {
   const markThemeDirty = () => setSaved(null);
 
   const selectPreset = (id: Exclude<ThemeId, 'custom'>) => {
+    themeTouchedRef.current = true;
     setTheme(cloneTheme(PRESETS[id]));
     setThemeNotice(null);
     markThemeDirty();
   };
 
   const handleColorChange = (field: keyof ThemeConfig, value: string) => {
+    themeTouchedRef.current = true;
     setTheme((prev) => {
       const next: ThemeConfig = { ...prev, id: 'custom', [field]: value };
       if (field === 'background') {
@@ -225,6 +367,14 @@ export default function ProposalForm() {
     }
   };
 
+  const handleCopyLong = async (proposal: Proposal) => {
+    const ok = await copyText(proposalLongUrl(proposal));
+    if (ok) {
+      setCopiedLong(true);
+      window.setTimeout(() => setCopiedLong(false), 2600);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -241,11 +391,25 @@ export default function ProposalForm() {
 
     setSaving(true);
     try {
+      const cleanDetails: OccasionDetails = {};
+      (Object.keys(details) as (keyof OccasionDetails)[]).forEach((key) => {
+        const value = details[key]?.trim();
+        if (value) cleanDetails[key] = value;
+      });
+      const cleanContent: ExperienceContent = {};
+      (Object.keys(content) as (keyof ExperienceContent)[]).forEach((key) => {
+        const value = content[key]?.trim();
+        if (value) cleanContent[key] = value;
+      });
       const input = {
         recipient_name: cleanName,
         custom_message: customMessage.trim() || null,
         personalized_poem: poem.trim(),
         theme: normalizeTheme(theme),
+        occasion: occasionId,
+        occasionDetails: cleanDetails,
+        content: cleanContent,
+        animation: template.celebrationDecor,
       };
       const result = isEdit && id
         ? await updateProposal(id, input)
@@ -264,6 +428,11 @@ export default function ProposalForm() {
     setCustomMessage('');
     setPoem('');
     setVariant(0);
+    setOccasionId(DEFAULT_OCCASION_ID);
+    setOccasionCategory('romantic');
+    setDetails({});
+    setContent(initialContent());
+    contentEditedRef.current = {};
     poemEditedRef.current = false;
     setSaved(null);
     setError(null);
@@ -308,13 +477,13 @@ export default function ProposalForm() {
         {isEdit ? (
           <>Edit <span className="text-gold-gradient italic">her letter</span></>
         ) : (
-          <>Create a <span className="text-gold-gradient italic">golden proposal</span></>
+          <>Create an <span className="text-gold-gradient italic">experience</span></>
         )}
       </h1>
       <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
         {isEdit
           ? 'Every word here is exactly what she’ll read. Her link stays the same, so anything you’ve already sent keeps working.'
-          : 'Add her name, let us draft a poem around it, shape it in your voice — then send her a link that is hers alone.'}
+          : 'Choose an occasion, add her name and the details it needs, shape the words in your voice — then send her a link that is hers alone.'}
       </p>
 
       {/* success panel */}
@@ -350,6 +519,20 @@ export default function ProposalForm() {
               </button>
             </div>
 
+            <p className="mt-3 text-xs leading-relaxed text-muted">
+              This short link opens in <span className="text-gold-light">this browser</span>, where
+              her letter is stored. Sending it to her own phone? Use the long any-phone version —
+              it carries her letter and theme with it.
+            </p>
+            <button
+              type="button"
+              onClick={() => void handleCopyLong(saved)}
+              className="gold-ring-focus mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-full border border-gold/45 px-5 py-2 text-sm font-semibold text-gold-light transition-colors hover:bg-gold/10"
+            >
+              {copiedLong ? <Check className="h-4 w-4" aria-hidden="true" /> : <Smartphone className="h-4 w-4" aria-hidden="true" />}
+              {copiedLong ? 'Any-phone link copied!' : 'Copy any-phone link'}
+            </button>
+
             <div className="mt-5 flex flex-wrap gap-2.5">
               <Link
                 to={proposalLinkPath(saved, true)}
@@ -382,6 +565,112 @@ export default function ProposalForm() {
       </AnimatePresence>
 
       <form onSubmit={handleSubmit} className="mt-8 space-y-7 pb-20" noValidate>
+        {/* ── occasion (step 1) ───────────────────────────────────────── */}
+        <section className="rounded-[1.75rem] border border-gold/20 bg-coal/85 p-6 sm:p-7" aria-label="Choose your occasion">
+          <h2 className="flex items-center gap-2 font-display text-lg text-ivory">
+            <Sparkles className="h-5 w-5 text-gold-light" aria-hidden="true" />
+            Choose Your Occasion
+          </h2>
+          <p className="mt-1 max-w-lg text-xs leading-relaxed text-muted">
+            The occasion shapes the whole experience — greeting, letter, animations and ending.
+            Below, only the details this occasion needs will appear.
+          </p>
+
+          {/* category cards */}
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" role="group" aria-label="Occasion categories">
+            {OCCASION_CATEGORIES.map((category) => {
+              const Icon = CATEGORY_ICONS[category.id];
+              const accent = CATEGORY_ACCENTS[category.id];
+              const selected = occasionCategory === category.id;
+              return (
+                <button
+                  key={category.id}
+                  type="button"
+                  onClick={() => selectOccasionCategory(category.id)}
+                  aria-pressed={selected}
+                  className={`gold-ring-focus rounded-2xl border p-3.5 text-left transition-all duration-200 hover:-translate-y-0.5 ${
+                    selected ? 'border-gold bg-gold/10 shadow-goldsm' : 'border-white/10 bg-ink/40 hover:border-gold/35'
+                  }`}
+                >
+                  <span
+                    className="mb-2.5 flex h-10 w-10 items-center justify-center rounded-full"
+                    style={{ backgroundColor: `${accent}26`, color: accent }}
+                    aria-hidden="true"
+                  >
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <span className="block font-display text-[15px] leading-tight text-ivory">{category.label}</span>
+                  <span className="mt-1 block text-[11px] leading-snug text-muted">{category.description}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* subtype chips */}
+          <div className="mt-5" role="group" aria-label="Occasion types">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">
+              {OCCASION_CATEGORIES.find((c) => c.id === occasionCategory)?.label} — pick one
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {templatesByCategory(occasionCategory).map((option) => {
+                const selected = occasionId === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => selectOccasion(option.id)}
+                    aria-pressed={selected}
+                    className={`gold-ring-focus inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                      selected
+                        ? 'bg-gradient-to-r from-gold-deep via-gold to-gold-light font-bold text-ink'
+                        : 'border border-white/15 text-ivory hover:border-gold/45 hover:text-gold-light'
+                    }`}
+                  >
+                    {selected ? <Check className="h-4 w-4" aria-hidden="true" /> : null}
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-3 text-sm text-muted">
+              <span className="font-medium text-ivory">{template.label}:</span> {template.description}
+            </p>
+          </div>
+
+          {/* dynamic occasion details */}
+          {template.fields.length > 0 ? (
+            <div className="mt-6 grid gap-4 border-t border-gold/15 pt-6 sm:grid-cols-2">
+              {template.fields.map((field) => (
+                <div key={field.key} className={field.inputType === 'textarea' ? 'sm:col-span-2' : undefined}>
+                  <label htmlFor={`detail-${field.key}`} className="mb-1.5 block text-sm font-medium text-ivory">
+                    {field.label}
+                  </label>
+                  {field.inputType === 'textarea' ? (
+                    <textarea
+                      id={`detail-${field.key}`}
+                      value={details[field.key] ?? ''}
+                      rows={3}
+                      placeholder={field.placeholder}
+                      onChange={(e) => handleDetailChange(field.key, e.target.value)}
+                      className={`${inputClassName('resize-y')} font-letter text-lg`}
+                    />
+                  ) : (
+                    <input
+                      id={`detail-${field.key}`}
+                      type="text"
+                      value={details[field.key] ?? ''}
+                      placeholder={field.placeholder}
+                      autoComplete="off"
+                      onChange={(e) => handleDetailChange(field.key, e.target.value)}
+                      className={inputClassName('font-letter text-lg')}
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </section>
+
         {/* name + slug */}
         <section className="rounded-[1.75rem] border border-gold/20 bg-coal/85 p-6 sm:p-7">
           <label htmlFor="recipient-name" className="font-display text-lg text-ivory">
@@ -482,6 +771,153 @@ export default function ProposalForm() {
           </p>
         </section>
 
+        {/* ── editable experience texts ───────────────────────────────── */}
+        <section className="rounded-[1.75rem] border border-gold/20 bg-coal/85 p-6 sm:p-7" aria-label="Experience texts">
+          <h2 className="font-display text-lg text-ivory">Experience texts</h2>
+          <p className="mt-1 max-w-lg text-xs leading-relaxed text-muted">
+            Generated from the {template.label} occasion — edit anything until it sounds like you.
+            Untouched texts stay in sync when you change her name or the details above.
+          </p>
+
+          <div className="mt-5 space-y-4">
+            <div>
+              <label htmlFor="exp-intro" className="mb-1.5 block text-sm font-medium text-ivory">
+                Introduction message
+              </label>
+              <textarea
+                id="exp-intro"
+                value={content.introMessage ?? ''}
+                rows={2}
+                onChange={(e) => updateContentField('introMessage', e.target.value, 'intro')}
+                className={`${inputClassName('resize-y font-letter text-lg')}`}
+              />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="exp-letter-title" className="mb-1.5 block text-sm font-medium text-ivory">
+                  Letter title
+                </label>
+                <input
+                  id="exp-letter-title"
+                  type="text"
+                  value={content.letterTitle ?? ''}
+                  onChange={(e) => updateContentField('letterTitle', e.target.value, 'intro')}
+                  className={inputClassName('font-letter text-lg')}
+                />
+              </div>
+              <div>
+                <label htmlFor="exp-open-label" className="mb-1.5 block text-sm font-medium text-ivory">
+                  Opening button text
+                </label>
+                <input
+                  id="exp-open-label"
+                  type="text"
+                  value={content.openLabel ?? ''}
+                  onChange={(e) => updateContentField('openLabel', e.target.value, 'labels')}
+                  className={inputClassName()}
+                />
+              </div>
+            </div>
+
+            {template.variant === 'question' || template.variant === 'invitation' || template.variant === 'response' ? (
+              <div className="space-y-4 rounded-2xl border border-gold/15 bg-ink/40 p-4">
+                <p className="text-xs font-semibold uppercase tracking-wider text-gold/85">The big question</p>
+                <div>
+                  <label htmlFor="exp-question" className="mb-1.5 block text-sm font-medium text-ivory">
+                    Question
+                  </label>
+                  <input
+                    id="exp-question"
+                    type="text"
+                    value={content.question ?? ''}
+                    onChange={(e) => updateContentField('question', e.target.value, 'question')}
+                    className={inputClassName('font-letter text-lg')}
+                  />
+                </div>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div>
+                    <label htmlFor="exp-yes" className="mb-1.5 block text-sm font-medium text-ivory">
+                      Yes / accept button
+                    </label>
+                    <input
+                      id="exp-yes"
+                      type="text"
+                      value={content.yesLabel ?? ''}
+                      onChange={(e) => updateContentField('yesLabel', e.target.value, 'question')}
+                      className={inputClassName()}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="exp-no" className="mb-1.5 block text-sm font-medium text-ivory">
+                      No button
+                    </label>
+                    <input
+                      id="exp-no"
+                      type="text"
+                      value={content.noLabel ?? ''}
+                      onChange={(e) => updateContentField('noLabel', e.target.value, 'question')}
+                      className={inputClassName()}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="exp-decline" className="mb-1.5 block text-sm font-medium text-ivory">
+                      Gentle decline text
+                    </label>
+                    <input
+                      id="exp-decline"
+                      type="text"
+                      value={content.declineLabel ?? ''}
+                      onChange={(e) => updateContentField('declineLabel', e.target.value, 'question')}
+                      className={inputClassName()}
+                    />
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+            <div>
+              <label htmlFor="exp-continue" className="mb-1.5 block text-sm font-medium text-ivory">
+                Continue button text (before the finale)
+              </label>
+              <input
+                id="exp-continue"
+                type="text"
+                value={content.continueLabel ?? ''}
+                onChange={(e) => updateContentField('continueLabel', e.target.value, 'labels')}
+                className={inputClassName()}
+              />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-[1fr_1.4fr]">
+              <div>
+                <label htmlFor="exp-closing-title" className="mb-1.5 block text-sm font-medium text-ivory">
+                  Ending title
+                </label>
+                <input
+                  id="exp-closing-title"
+                  type="text"
+                  value={content.closingTitle ?? ''}
+                  onChange={(e) => updateContentField('closingTitle', e.target.value, 'closing')}
+                  className={inputClassName('font-display text-lg')}
+                />
+              </div>
+              <div>
+                <label htmlFor="exp-closing-message" className="mb-1.5 block text-sm font-medium text-ivory">
+                  Ending message
+                </label>
+                <input
+                  id="exp-closing-message"
+                  type="text"
+                  value={content.closingMessage ?? ''}
+                  onChange={(e) => updateContentField('closingMessage', e.target.value, 'closing')}
+                  className={inputClassName('font-letter text-lg')}
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* ── theme ─────────────────────────────────────────────────── */}
         <section className="rounded-[1.75rem] border border-gold/20 bg-coal/85 p-6 sm:p-7" aria-label="Theme customization">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -491,8 +927,8 @@ export default function ProposalForm() {
                 Choose Your Theme
               </h2>
               <p className="mt-1 max-w-md text-xs leading-relaxed text-muted">
-                Every proposal keeps its own theme — it travels inside her link, so it looks
-                identical on her phone. Nothing here affects your other proposals.
+                Every proposal keeps its own theme — saved with her letter here, and inside the
+                any-phone link version. Nothing here affects your other proposals.
               </p>
             </div>
             {theme.id === 'custom' ? (

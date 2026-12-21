@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { Heart, RotateCcw, Sparkles, Timer } from 'lucide-react';
 import { Divider, GoldButton } from '../components/ui';
@@ -10,6 +10,8 @@ import {
   RisingHearts,
 } from '../components/CelebrationDecor';
 import type { ThemeConfig } from '../lib/theme';
+import OccasionDecor from '../components/OccasionDecor';
+import type { DecorVariant } from '../lib/occasions';
 
 /** Seconds the celebration lingers before the letter closes itself. */
 export const CELEBRATION_CLOSE_SECONDS = 30;
@@ -17,6 +19,14 @@ export const CELEBRATION_CLOSE_SECONDS = 30;
 interface CelebrationSceneProps {
   name: string;
   theme?: ThemeConfig;
+  /** Main celebratory heading (defaults to the romantic "YAAAAAY!"). */
+  closingTitle?: string;
+  /** Optional secondary line under the heading (legacy romantic congratulations). */
+  subtitle?: ReactNode;
+  closingMessage?: string;
+  subMessage?: string;
+  decor?: DecorVariant;
+  showButterflies?: boolean;
 }
 
 const rise = (delay: number) => ({
@@ -36,7 +46,7 @@ function attemptWindowClose() {
   }
 }
 
-export default function CelebrationScene({ name, theme }: CelebrationSceneProps) {
+export default function CelebrationScene({ name, theme, closingTitle, subtitle, closingMessage, subMessage, decor = 'petals', showButterflies = true }: CelebrationSceneProps) {
   const [remaining, setRemaining] = useState(CELEBRATION_CLOSE_SECONDS);
   const [closed, setClosed] = useState(false);
   const timerRef = useRef<number | null>(null);
@@ -113,17 +123,24 @@ export default function CelebrationScene({ name, theme }: CelebrationSceneProps)
         aria-hidden="true"
         className="animate-soft-pulse pointer-events-none absolute left-1/2 top-[30%] h-96 w-96 -translate-x-1/2 rounded-full bg-gold/10 blur-[110px]"
       />
-      <FallingPetals
-        flowerColor={theme?.flower}
-        softColor={theme?.accentSecondary}
-        deepColor={theme?.accentDeep}
-      />
+      {(decor === 'petals' || decor === 'hearts' || decor === 'flowers') && (
+        <FallingPetals
+          flowerColor={theme?.flower}
+          softColor={theme?.accentSecondary}
+          deepColor={theme?.accentDeep}
+        />
+      )}
+      {(decor === 'balloons' || decor === 'confetti' || decor === 'snow' || decor === 'stars') && (
+        <OccasionDecor variant={decor} theme={theme} />
+      )}
       <RisingHearts />
-      <DancingButterflies
-        mainColor={theme?.butterfly}
-        softColor={theme?.accentSecondary}
-        deepColor={theme?.accentDeep}
-      />
+      {showButterflies ? (
+        <DancingButterflies
+          mainColor={theme?.butterfly}
+          softColor={theme?.accentSecondary}
+          deepColor={theme?.accentDeep}
+        />
+      ) : null}
       <HeartBurst />
 
       {/* blooming themed flowers along the base */}
@@ -154,7 +171,7 @@ export default function CelebrationScene({ name, theme }: CelebrationSceneProps)
           {...rise(0.35)}
           className="flex flex-wrap items-center justify-center gap-3 font-display text-[2.7rem] font-bold leading-none sm:text-7xl"
         >
-          <span className="text-gold-gradient gold-glow-text tracking-wide">YAAAAAY!</span>
+          <span className="text-gold-gradient gold-glow-text tracking-wide">{closingTitle ?? 'YAAAAAY!'}</span>
           <Heart
             className="h-10 w-10 fill-gold text-gold-light sm:h-14 sm:w-14"
             style={{ filter: 'drop-shadow(0 0 14px rgb(var(--color-accent) / 0.8))' }}
@@ -162,10 +179,11 @@ export default function CelebrationScene({ name, theme }: CelebrationSceneProps)
           />
         </motion.h1>
 
-        <motion.h2 {...rise(0.85)} className="mt-7 font-display text-3xl text-ivory sm:text-5xl">
-          Congratulations,{' '}
-          <span className="text-gold-gradient gold-glow-text italic">{name}!</span>
-        </motion.h2>
+        {subtitle ? (
+          <motion.h2 {...rise(0.85)} className="mt-7 font-display text-3xl text-ivory sm:text-5xl">
+            {subtitle}
+          </motion.h2>
+        ) : null}
 
         <motion.div {...rise(1.25)} className="mt-7">
           <Divider />
@@ -175,11 +193,13 @@ export default function CelebrationScene({ name, theme }: CelebrationSceneProps)
           {...rise(1.45)}
           className="mt-7 max-w-md font-letter text-[1.5rem] italic leading-relaxed text-ivory/90 sm:text-[1.7rem]"
         >
-          You just made someone incredibly happy.
+          {closingMessage ?? 'You just made someone incredibly happy.'}
         </motion.p>
-        <motion.p {...rise(1.8)} className="mt-3 max-w-md text-base leading-relaxed text-muted sm:text-lg">
-          Here’s to the beginning of something beautiful.
-        </motion.p>
+        {subMessage ? (
+          <motion.p {...rise(1.8)} className="mt-3 max-w-md text-base leading-relaxed text-muted sm:text-lg">
+            {subMessage}
+          </motion.p>
+        ) : null}
 
         <motion.p
           {...rise(2.3)}

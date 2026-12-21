@@ -1,15 +1,26 @@
 import type { PublicProposal } from './types';
 import { proposalPath } from './poem';
 import { PRESETS, normalizeTheme, type ThemeConfig } from './theme';
+import {
+  getOccasionTemplate,
+  normalizeOccasionId,
+  type ExperienceContent,
+  type OccasionDetails,
+} from './occasions';
 
 /**
- * Self-contained proposal links — made for web-storage-only hosting.
+ * Proposal links — simple by default, self-contained when it matters.
  *
- * There is no server database, so the letter itself travels inside the link:
- * the proposal (name, poem, personal line, slug — and its theme) is encoded
- * as base64url in the URL fragment (`#d=…`). Fragments are never sent to a
- * web server, and the link opens correctly on any phone or browser — she
- * needs no account and nothing is stored anywhere except her own browser.
+ * Generated links are clean and simple: `/proposal/vivian-mwikali-fmvdwh5c`.
+ * They resolve the proposal from the creator browser's web storage, so they
+ * open in that same browser/device where the proposal was made.
+ *
+ * For sending to another person's phone/browser, a long-form variant also
+ * exists (`proposalLongUrl`): the proposal (name, poem, personal line, slug
+ * and theme) encoded as base64url in the URL fragment (`#d=…`). Fragments
+ * are never sent to a web server, and such a link opens correctly anywhere
+ * with nothing stored server-side. Links shared in that long form before
+ * simple links became the default keep working via the decoder below.
  *
  * Encoding is UTF-8 safe (names/poems with accents, quotes and em dashes
  * round-trip cleanly). Decoding is defensive: any tampering or truncation
@@ -26,6 +37,14 @@ interface PayloadBody {
   s: string; // slug
   /** Preset theme id, a compact custom-theme object, or absent (legacy → Black & Gold). */
   t?: string | Record<string, string>;
+  /** Occasion template id (absent on pre-occasion links → romantic proposal). */
+  o?: string;
+  /** Occasion-specific details. */
+  det?: OccasionDetails;
+  /** Editable experience texts. */
+  c?: ExperienceContent;
+  /** Animation/decor variant. */
+  a?: string;
 }
 
 const THEME_FIELD_KEYS: Record<string, keyof ThemeConfig> = {
@@ -92,6 +111,12 @@ export function encodeProposalPayload(proposal: PublicProposal): string {
     s: proposal.unique_slug,
   };
   if (proposal.theme) body.t = encodeTheme(normalizeTheme(proposal.theme));
+  if (proposal.occasion) body.o = normalizeOccasionId(proposal.occasion);
+  if (proposal.occasionDetails && Object.keys(proposal.occasionDetails).length > 0) {
+    body.det = proposal.occasionDetails;
+  }
+  if (proposal.content && Object.keys(proposal.content).length > 0) body.c = proposal.content;
+  if (proposal.animation) body.a = proposal.animation;
   return encodeBase64Url(JSON.stringify(body));
 }
 
@@ -116,6 +141,14 @@ export function decodeProposalPayload(value: string): PublicProposal | null {
       unique_slug: parsed.s,
       // Older links carry no theme → normalizeTheme falls back to Black & Gold.
       theme: decodeTheme(parsed.t),
+      // Older links carry no occasion → the classic romantic proposal.
+      occasion: normalizeOccasionId(parsed.o),
+      occasionDetails: parsed.det && typeof parsed.det === 'object' ? parsed.det : {},
+      content: parsed.c && typeof parsed.c === 'object' ? parsed.c : {},
+      animation:
+        typeof parsed.a === 'string' && parsed.a.trim()
+          ? parsed.a
+          : getOccasionTemplate(parsed.o).celebrationDecor,
     };
   } catch {
     return null;
@@ -128,13 +161,31 @@ export function readPayloadFromLocation(): PublicProposal | null {
   return decodeProposalPayload(window.location.hash);
 }
 
-/** Full shareable URL: origin + path + `#d=…` payload. */
+/**
+ * The standard shareable URL — deliberately simple:
+ * `https://your-domain/proposal/vivian-mwikali-fmvdwh5c` (no payload).
+ * Resolves from this browser's web storage.
+ */
 export function proposalUrl(proposal: PublicProposal): string {
+  return `${window.location.origin}${proposalPath(proposal.unique_slug)}`;
+}
+
+/**
+ * Long-form URL carrying the letter + theme in its fragment, for opening on
+ * a different device/browser than the one that created the proposal.
+ */
+export function proposalLongUrl(proposal: PublicProposal): string {
   return `${window.location.origin}${proposalPath(proposal.unique_slug)}#${HASH_PREFIX}${encodeProposalPayload(proposal)}`;
 }
 
-/** In-app path (with payload) for preview links opened in a new tab. */
+/** Simple in-app path for preview buttons. */
 export function proposalLinkPath(proposal: PublicProposal, preview = false): string {
+  const query = preview ? '?preview=1' : '';
+  return `${proposalPath(proposal.unique_slug)}${query}`;
+}
+
+/** Long-form in-app path (with payload) for previews on any device. */
+export function proposalLongLinkPath(proposal: PublicProposal, preview = false): string {
   const query = preview ? '?preview=1' : '';
   return `${proposalPath(proposal.unique_slug)}${query}#${HASH_PREFIX}${encodeProposalPayload(proposal)}`;
 }

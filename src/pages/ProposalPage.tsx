@@ -9,6 +9,12 @@ import IntroScene from '../scenes/IntroScene';
 import LetterScene from '../scenes/LetterScene';
 import QuestionScene, { DeclinedScene } from '../scenes/QuestionScene';
 import CelebrationScene from '../scenes/CelebrationScene';
+import { BirthdayCakeScene, CelebrateScene, GiftScene } from '../scenes/OccasionScenes';
+import OccasionDecor from '../components/OccasionDecor';
+import {
+  getOccasionTemplate,
+  resolveExperienceContent,
+} from '../lib/occasions';
 import { MusicProvider, useMusic } from '../lib/music';
 import { fetchPublicProposal, markProposalOpened, recordProposalResponse } from '../lib/proposalService';
 import { readPayloadFromLocation } from '../lib/linkPayload';
@@ -80,9 +86,11 @@ function ProposalExperience() {
   }, []);
 
   const handleOpenLetter = useCallback(() => {
-    start(); // first user gesture → music may begin (browsers block autoplay)
+    // first user gesture → music may begin (browsers block autoplay), in the occasion's mood
+    const occasionId = state.status === 'ready' ? state.proposal.occasion : undefined;
+    start(getOccasionTemplate(occasionId).musicMood);
     goTo('letter');
-  }, [start, goTo]);
+  }, [start, goTo, state]);
 
   const handleYes = useCallback(() => {
     playSuccessChime();
@@ -91,6 +99,12 @@ function ProposalExperience() {
     }
     goTo('celebration');
   }, [playSuccessChime, isPreview, slug, goTo]);
+
+  /** Cake/gift/celebrate completions: celebrate without recording a yes/no. */
+  const handleCelebrate = useCallback(() => {
+    playSuccessChime();
+    goTo('celebration');
+  }, [playSuccessChime, goTo]);
 
   const handleDecline = useCallback(() => {
     if (!isPreview) {
@@ -109,8 +123,9 @@ function ProposalExperience() {
           <HeartCrack className="mb-6 h-11 w-11 text-gold/80" aria-hidden="true" />
           <h1 className="font-display text-3xl italic text-ivory sm:text-4xl">This letter has drifted away…</h1>
           <p className="mt-4 leading-relaxed text-muted">
-            This link doesn’t carry a complete letter — it may have been trimmed while being copied,
-            or the address has a small typo. Ask the sender to resend the full golden link.
+            This letter lives in the browser where it was created, so this short link opens there.
+            If you’re on a different phone or browser, ask the sender for the long any-phone version
+            of the link — or check that the address has no small typo.
           </p>
           <Link to="/" className="gold-ring-focus mt-8 rounded-full">
             <GoldButton variant="outline">Return home</GoldButton>
@@ -144,6 +159,23 @@ function ProposalExperience() {
   const proposal = state.proposal;
   // Older links without theme info render in Black & Gold.
   const theme = normalizeTheme(proposal.theme);
+  // Older links without an occasion render as the classic romantic proposal.
+  const template = getOccasionTemplate(proposal.occasion);
+  const details = proposal.occasionDetails ?? {};
+  const content = resolveExperienceContent(
+    template,
+    proposal.recipient_name,
+    details,
+    proposal.content,
+    proposal.personalized_poem,
+  );
+  const isLegacyRomantic = template.id === 'romantic-girlfriend';
+  const declineMessage =
+    template.category === 'apology'
+      ? 'Take all the time and space you need — no pressure, truly. Your honesty matters more than any answer.'
+      : template.variant === 'invitation'
+        ? 'No worries at all — thank you for letting me ask. Maybe another time.'
+        : undefined;
 
   return (
     <main
@@ -153,6 +185,11 @@ function ProposalExperience() {
       <div className="pointer-events-none fixed inset-0" aria-hidden="true">
         <Particles color={theme.particle} accentColor={theme.accent} />
       </div>
+      {scene !== 'celebration' ? (
+        <div className="pointer-events-none fixed inset-0" aria-hidden="true">
+          <OccasionDecor variant={template.decor} theme={theme} />
+        </div>
+      ) : null}
       <MusicToggle />
 
       {isPreview ? (
@@ -172,27 +209,136 @@ function ProposalExperience() {
             transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
           >
             {scene === 'intro' && (
-              <IntroScene name={proposal.recipient_name} onOpen={handleOpenLetter} />
+              <IntroScene
+                name={proposal.recipient_name}
+                onOpen={handleOpenLetter}
+                title={content.introTitle}
+                introMessage={content.introMessage}
+                openLabel={content.openLabel}
+              />
             )}
             {scene === 'letter' && (
               <LetterScene
                 name={proposal.recipient_name}
-                poem={proposal.personalized_poem}
+                poem={content.poem}
                 customMessage={proposal.custom_message}
                 onContinue={() => goTo('question')}
+                letterTitle={content.letterTitle}
+                continueLabel={content.continueLabel}
+                details={details}
               />
             )}
-            {scene === 'question' && (
+            {scene === 'question' && template.variant === 'question' && (
               <QuestionScene
                 name={proposal.recipient_name}
                 onYes={handleYes}
                 onDecline={handleDecline}
                 theme={theme}
+                questionText={content.question}
+                yesLabel={content.yesLabel}
+                noLabel={content.noLabel}
+                declineLabel={content.declineLabel}
+                showButterflies
               />
             )}
-            {scene === 'celebration' && <CelebrationScene name={proposal.recipient_name} theme={theme} />}
+            {scene === 'question' && template.variant === 'invitation' && (
+              <QuestionScene
+                name={proposal.recipient_name}
+                onYes={handleYes}
+                onDecline={handleDecline}
+                theme={theme}
+                questionText={content.question}
+                yesLabel={content.yesLabel}
+                noLabel={content.noLabel}
+                declineLabel={content.declineLabel}
+                showButterflies={false}
+              />
+            )}
+            {scene === 'question' && template.variant === 'response' && (
+              <QuestionScene
+                name={proposal.recipient_name}
+                onYes={handleYes}
+                onDecline={handleDecline}
+                theme={theme}
+                questionText={content.question}
+                yesLabel={content.yesLabel}
+                noLabel={content.noLabel}
+                declineLabel={content.declineLabel}
+                showButterflies={false}
+                playfulGrowth={false}
+              />
+            )}
+            {scene === 'question' && template.variant === 'cake' && (
+              <BirthdayCakeScene
+                name={proposal.recipient_name}
+                title={content.question ?? `Time to make a wish, ${proposal.recipient_name}`}
+                message={`Candles lit — close your eyes, ${proposal.recipient_name}, and wish for something wonderful.`}
+                continueLabel={content.continueLabel}
+                theme={theme}
+                onDone={handleCelebrate}
+              />
+            )}
+            {scene === 'question' && template.variant === 'gift' && (
+              <GiftScene
+                name={proposal.recipient_name}
+                title={content.question ?? `A surprise for ${proposal.recipient_name}`}
+                message="Wrapped with love, tied with a bow — just for you."
+                continueLabel={content.continueLabel}
+                theme={theme}
+                onDone={handleCelebrate}
+              />
+            )}
+            {scene === 'question' && template.variant === 'celebrate' && (
+              <CelebrateScene
+                name={proposal.recipient_name}
+                title={content.question ?? `Ready to celebrate, ${proposal.recipient_name}?`}
+                message={
+                  details.achievement?.trim()
+                    ? `All this celebrating — for ${details.achievement}.`
+                    : 'A moment worth celebrating, made just for you.'
+                }
+                continueLabel={content.continueLabel}
+                theme={theme}
+                onDone={handleCelebrate}
+              />
+            )}
+            {scene === 'celebration' && (
+              <CelebrationScene
+                name={proposal.recipient_name}
+                theme={theme}
+                closingTitle={content.closingTitle}
+                closingMessage={
+                  isLegacyRomantic && !proposal.content?.closingMessage
+                    ? 'You just made someone incredibly happy.'
+                    : content.closingMessage
+                }
+                subMessage={
+                  isLegacyRomantic && !proposal.content?.closingMessage
+                    ? 'Here’s to the beginning of something beautiful.'
+                    : undefined
+                }
+                subtitle={
+                  isLegacyRomantic ? (
+                    <>
+                      Congratulations,{' '}
+                      <span className="text-gold-gradient gold-glow-text italic">
+                        {proposal.recipient_name}!
+                      </span>
+                    </>
+                  ) : undefined
+                }
+                decor={template.celebrationDecor}
+                showButterflies={['petals', 'hearts', 'balloons', 'flowers'].includes(
+                  template.celebrationDecor,
+                )}
+              />
+            )}
             {scene === 'declined' && (
-              <DeclinedScene name={proposal.recipient_name} onReconsider={() => goTo('question')} />
+              <DeclinedScene
+                name={proposal.recipient_name}
+                onReconsider={() => goTo('question')}
+                message={declineMessage}
+              />
             )}
           </motion.div>
         </AnimatePresence>
