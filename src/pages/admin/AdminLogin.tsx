@@ -135,8 +135,7 @@ export default function AdminLogin() {
           <Divider className="my-6" />
           <p className="text-center text-xs leading-relaxed text-muted/85">
             Your desk lives in this browser’s web storage. Clearing site data will remove your
-            proposals here — but links you’ve already sent keep working, because each link carries
-            its own letter.
+            proposals from this browser’s dashboard.
           </p>
         </div>
 

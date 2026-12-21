@@ -49,7 +49,7 @@ const FEATURES = [
   {
     icon: ShieldCheck,
     title: 'Yours, protected',
-    text: 'Your proposals live only in your browser’s web storage, and each link carries its letter with it. She needs no account at all.',
+    text: 'Your proposals live only in your browser’s web storage, and every link is short and simple. She needs no account at all.',
   },
 ];
 
@@ -140,8 +140,8 @@ export default function Home() {
             className="relative mt-6 max-w-xl rounded-2xl border border-gold/25 bg-coal/80 px-5 py-3 text-sm leading-relaxed text-muted"
           >
             <span className="font-semibold text-gold-light">Web storage only — no server, no database.</span>{' '}
-            Proposals live in your browser, and each golden link carries its letter with it, so it
-            opens beautifully on her phone too.
+            Proposals live in your browser, and every golden link is short and simple
+            — just open it in the same browser where you created it.
           </motion.p>
         </section>
 

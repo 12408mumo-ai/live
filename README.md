@@ -18,13 +18,14 @@ This app deliberately uses **no external storage and no backend**. Everything li
 web storage (`localStorage`):
 
 - **On your device:** proposals are saved in this browser’s web storage so your dashboard can list, edit, copy and delete them. Your local sign-in session lives here too.
-- **In every link:** because she’ll open the link on *her* phone — where your browser storage doesn’t exist — each golden link **carries its own letter** encoded in the URL fragment (`/proposal/amara-x7k2p9q4#d=…`). The fragment never leaves her browser, and the link opens correctly anywhere with no account and nothing stored server-side.
+- **Simple links by default:** generated links are short and clean — `https://your-domain/proposal/amara-x7k2p9q4` — with no payload in the URL. They resolve the proposal from your browser’s web storage, so they open in the same browser/device where you created them.
+- **Any-phone links (optional):** when you create a proposal, the success panel also offers a long-form link (`…/proposal/amara-x7k2p9q4#d=…`) that carries the letter and theme inside the URL fragment. Use that version when sending to her own phone/browser — it opens anywhere with no account and nothing stored server-side (fragments never leave the browser). Long links shared previously keep working.
 - **Opened / YES stamps** are recorded in the web storage of the device that opens the link. Open her link in the same browser as your dashboard and you’ll see the status update there immediately.
 
 Good to know:
 
-- Clearing your browser’s site data removes proposals from *your dashboard on that device* — but links you’ve already sent keep working, because each carries its own letter.
-- Send the **full** link exactly as copied (including the `#d=…` part) — if a messaging app trims it, the letter can’t reassemble. The recipient page says so kindly if that ever happens.
+- Clearing your browser’s site data removes proposals from *your dashboard on that device*. Long any-phone links already sent keep working (they carry their own letter); short links need the proposal still stored in this browser.
+- For long any-phone links, send the **full** link exactly as copied (including the `#d=…` part) — if a messaging app trims it, the letter can’t reassemble. The recipient page explains this kindly if it ever happens.
 - No environment variables or credentials are required to run or deploy.
 
 ## Themes — every proposal wears its own colors
@@ -37,7 +38,7 @@ In the dashboard’s **Choose Your Theme** section you can dress each proposal i
 
 Themes adapt the artwork too: pink butterflies and rose petals, purple magical particles, red roses/hearts, pearl-white flowers with silver dust, emerald butterflies with gold petals and flowers.
 
-Each proposal stores its own theme, and the theme **travels inside its self-contained link**, so her phone shows the exact same design. Links created before themes existed simply render in Black & Gold.
+Each proposal stores its own theme in web storage, and the theme also **travels inside the long any-phone link**, so her phone shows the exact same design. Links created before themes existed simply render in Black & Gold.
 
 ## Tech stack
 
@@ -101,8 +102,8 @@ src/
 
 ## Testing checklist (manual, ~2 minutes)
 
-1. `npm test` — 36 unit tests cover poem personalization, slug uniqueness/format, self-contained link encoding (including on a device with empty storage), every preset theme, custom-color retention, per-proposal theme isolation, legacy links defaulting to Black & Gold, and the full create → open → answer → edit → delete lifecycle.
+1. `npm test` — 37 unit tests cover poem personalization, slug uniqueness/format, simple generated links, long-link payload encoding (including resolving on a device with empty storage), every preset theme, custom-color retention, per-proposal theme isolation, legacy links defaulting to Black & Gold, and the full create → open → answer → edit → delete lifecycle.
 2. Open `/proposal/demo-amara?preview=1` on your phone: scenes advance, butterflies fly in, NO grows YES, honest decline works, YES celebrates; music toggle works after *Open My Letter*.
-3. Sign in at `/admin`, create proposals for two different names, copy both **full** links, and confirm each opens the correct name/poem — including in a private/incognito window, where your browser storage doesn’t exist.
+3. Sign in at `/admin`, create proposals for two different names, copy both short links and confirm each opens the correct name/poem in this browser. Then copy an **any-phone link** and open it in a private/incognito window — the correct name, poem and theme must appear even though your browser storage doesn’t exist there.
 4. In the dashboard, pick a preset and a custom color, save, then open the copied link in an incognito window — the theme must match exactly. Tap YES and watch the 30-second closing countdown.
 5. `npm run build` must pass cleanly (TypeScript strict) before deploying.

@@ -3,6 +3,7 @@ import {
   decodeProposalPayload,
   encodeProposalPayload,
   proposalLinkPath,
+  proposalLongLinkPath,
 } from './linkPayload';
 import { generatePoem } from './poem';
 import { DEFAULT_THEME, normalizeTheme } from './theme';
@@ -31,9 +32,17 @@ describe('link payload (self-contained golden links)', () => {
     expect(decodeProposalPayload(`#d=${encoded.slice(0, 20)}`)).toBeNull();
   });
 
-  it('builds preview paths carrying the payload in the fragment', () => {
-    const path = proposalLinkPath(AMARA, true);
+  it('generated links are simple — no payload in the URL', () => {
+    expect(proposalLinkPath(AMARA)).toBe('/proposal/amara-x7k2p9q4');
+    expect(proposalLinkPath(AMARA, true)).toBe('/proposal/amara-x7k2p9q4?preview=1');
+    expect(proposalLinkPath(AMARA, true)).not.toContain('#d=');
+  });
+
+  it('long any-phone links still carry (and decode) the payload', () => {
+    const path = proposalLongLinkPath(AMARA, true);
     expect(path.startsWith('/proposal/amara-x7k2p9q4?preview=1#d=')).toBe(true);
+    const fragment = path.slice(path.indexOf('#'));
+    expect(decodeProposalPayload(fragment)?.recipient_name).toBe('Amara');
   });
 
   it('recipient page resolves a payload link with empty web storage', async () => {

@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { createProposal, getProposalById, updateProposal } from '../../lib/proposalService';
 import { generatePoem, proposalPath, slugifyName, tidyName } from '../../lib/poem';
-import { proposalLinkPath, proposalUrl } from '../../lib/linkPayload';
+import { proposalLinkPath, proposalLongUrl, proposalUrl } from '../../lib/linkPayload';
 import {
   DEFAULT_THEME,
   PRESET_LIST,
@@ -101,6 +101,7 @@ export default function ProposalForm() {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<Proposal | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copiedLong, setCopiedLong] = useState(false);
 
   // theme customization
   const [theme, setTheme] = useState<ThemeConfig>(() => cloneTheme(DEFAULT_THEME));
@@ -222,6 +223,14 @@ export default function ProposalForm() {
     if (ok) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2200);
+    }
+  };
+
+  const handleCopyLong = async (proposal: Proposal) => {
+    const ok = await copyText(proposalLongUrl(proposal));
+    if (ok) {
+      setCopiedLong(true);
+      window.setTimeout(() => setCopiedLong(false), 2600);
     }
   };
 
@@ -349,6 +358,20 @@ export default function ProposalForm() {
                 {copied ? 'Copied!' : 'Copy link'}
               </button>
             </div>
+
+            <p className="mt-3 text-xs leading-relaxed text-muted">
+              This short link opens in <span className="text-gold-light">this browser</span>, where
+              her letter is stored. Sending it to her own phone? Use the long any-phone version —
+              it carries her letter and theme with it.
+            </p>
+            <button
+              type="button"
+              onClick={() => void handleCopyLong(saved)}
+              className="gold-ring-focus mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-full border border-gold/45 px-5 py-2 text-sm font-semibold text-gold-light transition-colors hover:bg-gold/10"
+            >
+              {copiedLong ? <Check className="h-4 w-4" aria-hidden="true" /> : <Smartphone className="h-4 w-4" aria-hidden="true" />}
+              {copiedLong ? 'Any-phone link copied!' : 'Copy any-phone link'}
+            </button>
 
             <div className="mt-5 flex flex-wrap gap-2.5">
               <Link
@@ -491,8 +514,8 @@ export default function ProposalForm() {
                 Choose Your Theme
               </h2>
               <p className="mt-1 max-w-md text-xs leading-relaxed text-muted">
-                Every proposal keeps its own theme — it travels inside her link, so it looks
-                identical on her phone. Nothing here affects your other proposals.
+                Every proposal keeps its own theme — saved with her letter here, and inside the
+                any-phone link version. Nothing here affects your other proposals.
               </p>
             </div>
             {theme.id === 'custom' ? (

@@ -109,8 +109,9 @@ function ProposalExperience() {
           <HeartCrack className="mb-6 h-11 w-11 text-gold/80" aria-hidden="true" />
           <h1 className="font-display text-3xl italic text-ivory sm:text-4xl">This letter has drifted away…</h1>
           <p className="mt-4 leading-relaxed text-muted">
-            This link doesn’t carry a complete letter — it may have been trimmed while being copied,
-            or the address has a small typo. Ask the sender to resend the full golden link.
+            This letter lives in the browser where it was created, so this short link opens there.
+            If you’re on a different phone or browser, ask the sender for the long any-phone version
+            of the link — or check that the address has no small typo.
           </p>
           <Link to="/" className="gold-ring-focus mt-8 rounded-full">
             <GoldButton variant="outline">Return home</GoldButton>
