@@ -2,7 +2,6 @@ export type ProposalResponse = 'yes' | 'no';
 
 export interface Proposal {
   id: string;
-  owner_id: string;
   recipient_name: string;
   custom_message: string | null;
   personalized_poem: string;

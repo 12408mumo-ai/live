@@ -11,6 +11,7 @@ import QuestionScene, { DeclinedScene } from '../scenes/QuestionScene';
 import CelebrationScene from '../scenes/CelebrationScene';
 import { MusicProvider, useMusic } from '../lib/music';
 import { fetchPublicProposal, markProposalOpened, recordProposalResponse } from '../lib/proposalService';
+import { readPayloadFromLocation } from '../lib/linkPayload';
 import { generatePoem } from '../lib/poem';
 import type { PublicProposal } from '../lib/types';
 
@@ -21,7 +22,7 @@ type LoadState =
   | { status: 'not-found' }
   | { status: 'error'; message: string };
 
-/** A built-in sample so anyone can preview the experience before configuring Supabase. */
+/** A built-in sample so anyone can preview the experience instantly. */
 const SAMPLE_PROPOSAL: PublicProposal = {
   recipient_name: 'Amara',
   custom_message: 'For the one whose smile makes ordinary days feel golden.',
@@ -47,7 +48,7 @@ function ProposalExperience() {
         setState({ status: 'ready', proposal: SAMPLE_PROPOSAL });
         return;
       }
-      const proposal = await fetchPublicProposal(slug);
+      const proposal = await fetchPublicProposal(slug, readPayloadFromLocation());
       setState(proposal ? { status: 'ready', proposal } : { status: 'not-found' });
     } catch (error) {
       setState({
@@ -107,8 +108,8 @@ function ProposalExperience() {
           <HeartCrack className="mb-6 h-11 w-11 text-gold/80" aria-hidden="true" />
           <h1 className="font-display text-3xl italic text-ivory sm:text-4xl">This letter has drifted away…</h1>
           <p className="mt-4 leading-relaxed text-muted">
-            The link you opened doesn’t match any proposal — it may have been removed, or the address
-            may have a small typo. Double-check the link, or ask the sender to resend it.
+            This link doesn’t carry a complete letter — it may have been trimmed while being copied,
+            or the address has a small typo. Ask the sender to resend the full golden link.
           </p>
           <Link to="/" className="gold-ring-focus mt-8 rounded-full">
             <GoldButton variant="outline">Return home</GoldButton>

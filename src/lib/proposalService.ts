@@ -1,22 +1,20 @@
-import { supabase, isSupabaseConfigured } from './supabase';
 import { generateSlug, generatePoem, tidyName } from './poem';
 import type { Proposal, ProposalInput, ProposalResponse, PublicProposal } from './types';
 
 /**
- * Data layer.
+ * Web-storage-only data layer. There is no database and no server:
  *
- * • Production (Supabase env vars set): proposals live in Postgres.
- *   The admin talks to the `proposals` table under Row Level Security
- *   (owner-only). Recipients never touch the table directly — they use the
- *   narrow SECURITY DEFINER RPCs below, which expose only the fields in
- *   `PublicProposal` and can only stamp opened_at / response.
- * • Demo (no env vars): everything is stored in this browser's localStorage
- *   so the full experience works end-to-end before Supabase is configured.
- *   The UI badges this clearly as "Demo mode".
+ * • On the creator's device, proposals are kept in `localStorage` so the
+ *   dashboard can list, edit, copy and delete them here.
+ * • Each shareable link also carries its own letter payload in the URL
+ *   fragment (see linkPayload.ts), so it opens correctly on the recipient's
+ *   phone — where the opened/answered stamps are likewise kept in her
+ *   local web storage. If she opens the link in this same browser, the
+ *   dashboard reflects those stamps immediately.
  */
 
-const DEMO_OWNER_ID = 'demo-owner';
 const LOCAL_KEY = 'golden-proposal:proposals:v1';
+const RECIPIENT_PREFIX = 'golden-proposal:recipient:';
 
 function uid(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
@@ -27,7 +25,7 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
-/* ---------------------------------------------------------- local (demo) */
+/* ---------------------------------------------------------- local storage */
 
 function seedLocal(): Proposal[] {
   const twoDaysAgo = new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString();
@@ -35,7 +33,6 @@ function seedLocal(): Proposal[] {
   const samples: Proposal[] = [
     {
       id: uid(),
-      owner_id: DEMO_OWNER_ID,
       recipient_name: 'Amara',
       custom_message: 'For the one whose smile makes ordinary days feel golden.',
       personalized_poem: generatePoem('Amara', 0),
@@ -48,7 +45,6 @@ function seedLocal(): Proposal[] {
     },
     {
       id: uid(),
-      owner_id: DEMO_OWNER_ID,
       recipient_name: 'Zuri',
       custom_message: null,
       personalized_poem: generatePoem('Zuri', 1),
@@ -79,7 +75,7 @@ function writeLocal(proposals: Proposal[]): void {
   try {
     window.localStorage.setItem(LOCAL_KEY, JSON.stringify(proposals));
   } catch {
-    /* storage full/blocked — demo mode degrades gracefully */
+    /* storage full/blocked — degrade gracefully */
   }
 }
 
@@ -96,164 +92,140 @@ function toPublic(p: Proposal): PublicProposal {
   };
 }
 
-/* ------------------------------------------------------------- public API */
+/* ------------------------------------------ recipient device bookkeeping */
 
-function dbError(error: unknown): Error {
-  const message =
-    error && typeof error === 'object' && 'message' in error
-      ? String((error as { message: unknown }).message)
-      : 'Something went wrong while talking to the database.';
-  return new Error(message);
+interface RecipientRecord {
+  opened_at: string | null;
+  response: ProposalResponse | null;
+  response_at: string | null;
 }
 
-export async function fetchPublicProposal(slug: string): Promise<PublicProposal | null> {
-  if (!isSupabaseConfigured || !supabase) {
-    const found = localBySlug(slug);
-    return found ? toPublic(found) : null;
+function readRecipientRecord(slug: string): RecipientRecord {
+  try {
+    const raw = window.localStorage.getItem(RECIPIENT_PREFIX + slug);
+    if (raw) return JSON.parse(raw) as RecipientRecord;
+  } catch {
+    /* ignore */
   }
-  const { data, error } = await supabase.rpc('get_public_proposal', { p_slug: slug });
-  if (error) throw dbError(error);
-  const row = Array.isArray(data) ? data[0] : data;
-  return (row as PublicProposal | undefined) ?? null;
+  return { opened_at: null, response: null, response_at: null };
+}
+
+function writeRecipientRecord(slug: string, record: RecipientRecord): void {
+  try {
+    window.localStorage.setItem(RECIPIENT_PREFIX + slug, JSON.stringify(record));
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Apply an opened/answered stamp to every local copy that knows this slug. */
+function stampLocalProposal(slug: string, patch: Partial<Proposal>): void {
+  const all = readLocal();
+  if (!all.some((p) => p.unique_slug === slug)) return;
+  writeLocal(
+    all.map((p) => (p.unique_slug === slug ? { ...p, ...patch, updated_at: nowIso() } : p)),
+  );
+}
+
+/* ------------------------------------------------------------- public API */
+
+/**
+ * Resolve a proposal for the recipient page.
+ * Prefers the self-contained payload carried in the link (works on any
+ * device); falls back to this browser's web storage for plain slug links.
+ */
+export async function fetchPublicProposal(
+  slug: string,
+  payload?: PublicProposal | null,
+): Promise<PublicProposal | null> {
+  if (payload && payload.unique_slug === slug) return payload;
+  const found = localBySlug(slug);
+  return found ? toPublic(found) : null;
 }
 
 export async function markProposalOpened(slug: string): Promise<void> {
-  if (!isSupabaseConfigured || !supabase) {
-    const all = readLocal();
-    const updated = all.map((p) =>
-      p.unique_slug === slug && !p.opened_at ? { ...p, opened_at: nowIso(), updated_at: nowIso() } : p,
-    );
-    writeLocal(updated);
-    return;
+  const record = readRecipientRecord(slug);
+  if (!record.opened_at) {
+    const stamp = nowIso();
+    writeRecipientRecord(slug, { ...record, opened_at: stamp });
+    stampLocalProposal(slug, { opened_at: stamp });
   }
-  const { error } = await supabase.rpc('mark_proposal_opened', { p_slug: slug });
-  if (error) throw dbError(error);
 }
 
 export async function recordProposalResponse(slug: string, response: ProposalResponse): Promise<void> {
-  if (!isSupabaseConfigured || !supabase) {
-    const all = readLocal();
-    const updated = all.map((p) =>
-      p.unique_slug === slug && !p.response
-        ? { ...p, response, response_at: nowIso(), updated_at: nowIso() }
-        : p,
-    );
-    writeLocal(updated);
-    return;
+  const record = readRecipientRecord(slug);
+  if (!record.response) {
+    const stamp = nowIso();
+    writeRecipientRecord(slug, { ...record, response, response_at: stamp });
+    if (!record.opened_at) writeRecipientRecord(slug, { ...record, opened_at: stamp, response, response_at: stamp });
+    stampLocalProposal(slug, { response, response_at: stamp, opened_at: record.opened_at ?? stamp });
   }
-  const { error } = await supabase.rpc('record_proposal_response', {
-    p_slug: slug,
-    p_response: response,
-  });
-  if (error) throw dbError(error);
 }
 
 /* -------------------------------------------------------------- admin API */
 
-export async function listProposals(ownerId: string | null): Promise<Proposal[]> {
-  if (!isSupabaseConfigured || !supabase) {
-    return readLocal()
-      .filter((p) => p.owner_id === DEMO_OWNER_ID)
-      .sort((a, b) => b.created_at.localeCompare(a.created_at));
-  }
-  const { data, error } = await supabase
-    .from('proposals')
-    .select('*')
-    .order('created_at', { ascending: false });
-  if (error) throw dbError(error);
-  void ownerId;
-  return (data ?? []) as Proposal[];
+/** Dashboard list from web storage, merged with this browser's recipient stamps. */
+export async function listProposals(): Promise<Proposal[]> {
+  return readLocal()
+    .map((p) => {
+      const record = readRecipientRecord(p.unique_slug);
+      return {
+        ...p,
+        opened_at: p.opened_at ?? record.opened_at,
+        response: p.response ?? record.response,
+        response_at: p.response_at ?? record.response_at,
+      };
+    })
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
 export async function getProposalById(id: string): Promise<Proposal | null> {
-  if (!isSupabaseConfigured || !supabase) {
-    return readLocal().find((p) => p.id === id) ?? null;
-  }
-  const { data, error } = await supabase.from('proposals').select('*').eq('id', id).maybeSingle();
-  if (error) throw dbError(error);
-  return (data as Proposal | null) ?? null;
+  const list = await listProposals();
+  return list.find((p) => p.id === id) ?? null;
 }
 
-export async function createProposal(input: ProposalInput, ownerId: string | null): Promise<Proposal> {
+export async function createProposal(input: ProposalInput): Promise<Proposal> {
   const recipient_name = tidyName(input.recipient_name);
-  const payload = {
+  const all = readLocal();
+  const taken = new Set(all.map((p) => p.unique_slug));
+  const stamp = nowIso();
+  const proposal: Proposal = {
+    id: uid(),
     recipient_name,
     custom_message: input.custom_message?.trim() ? input.custom_message.trim() : null,
     personalized_poem: input.personalized_poem.trim(),
+    unique_slug: generateSlug(recipient_name, (s) => taken.has(s)),
+    created_at: stamp,
+    updated_at: stamp,
+    opened_at: null,
+    response: null,
+    response_at: null,
   };
-
-  if (!isSupabaseConfigured || !supabase) {
-    const all = readLocal();
-    const taken = new Set(all.map((p) => p.unique_slug));
-    const stamp = nowIso();
-    const proposal: Proposal = {
-      id: uid(),
-      owner_id: DEMO_OWNER_ID,
-      ...payload,
-      unique_slug: generateSlug(recipient_name, (s) => taken.has(s)),
-      created_at: stamp,
-      updated_at: stamp,
-      opened_at: null,
-      response: null,
-      response_at: null,
-    };
-    writeLocal([proposal, ...all]);
-    return proposal;
-  }
-
-  const existing = await listProposals(ownerId);
-  const taken = new Set(existing.map((p) => p.unique_slug));
-  const unique_slug = generateSlug(recipient_name, (s) => taken.has(s));
-  const { data, error } = await supabase
-    .from('proposals')
-    .insert({ ...payload, unique_slug, owner_id: ownerId })
-    .select('*')
-    .single();
-  if (error) throw dbError(error);
-  return data as Proposal;
+  writeLocal([proposal, ...all]);
+  return proposal;
 }
 
-export async function updateProposal(
-  id: string,
-  input: ProposalInput,
-): Promise<Proposal> {
+export async function updateProposal(id: string, input: ProposalInput): Promise<Proposal> {
   const payload = {
     recipient_name: tidyName(input.recipient_name),
     custom_message: input.custom_message?.trim() ? input.custom_message.trim() : null,
     personalized_poem: input.personalized_poem.trim(),
     updated_at: nowIso(),
   };
-
-  if (!isSupabaseConfigured || !supabase) {
-    const all = readLocal();
-    let updated: Proposal | null = null;
-    const next = all.map((p) => {
-      if (p.id === id) {
-        updated = { ...p, ...payload };
-        return updated;
-      }
-      return p;
-    });
-    writeLocal(next);
-    if (!updated) throw new Error('That proposal no longer exists.');
-    return updated;
-  }
-
-  const { data, error } = await supabase
-    .from('proposals')
-    .update(payload)
-    .eq('id', id)
-    .select('*')
-    .single();
-  if (error) throw dbError(error);
-  return data as Proposal;
+  const all = readLocal();
+  let updated: Proposal | null = null;
+  const next = all.map((p) => {
+    if (p.id === id) {
+      updated = { ...p, ...payload };
+      return updated;
+    }
+    return p;
+  });
+  writeLocal(next);
+  if (!updated) throw new Error('That proposal no longer exists.');
+  return updated;
 }
 
 export async function deleteProposal(id: string): Promise<void> {
-  if (!isSupabaseConfigured || !supabase) {
-    writeLocal(readLocal().filter((p) => p.id !== id));
-    return;
-  }
-  const { error } = await supabase.from('proposals').delete().eq('id', id);
-  if (error) throw dbError(error);
+  writeLocal(readLocal().filter((p) => p.id !== id));
 }

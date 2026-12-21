@@ -129,7 +129,3 @@ export function generateSlug(rawName: string, isTaken: (slug: string) => boolean
 export function proposalPath(slug: string): string {
   return `/proposal/${slug}`;
 }
-
-export function absoluteProposalUrl(slug: string): string {
-  return `${window.location.origin}${proposalPath(slug)}`;
-}

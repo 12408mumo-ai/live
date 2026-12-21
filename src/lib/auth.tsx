@@ -7,7 +7,16 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { supabase, isSupabaseConfigured } from './supabase';
+
+/**
+ * Local admin sign-in, kept entirely in web storage.
+ *
+ * This is a lightweight, device-local gate for the dashboard (the session
+ * lives in this browser's localStorage) — there is no server account system.
+ * It keeps the letter desk tidy and prevents casual access on your device;
+ * it is not a substitute for server-side security, which this app
+ * deliberately does not use.
+ */
 
 export interface AuthUser {
   id: string;
@@ -17,43 +26,21 @@ export interface AuthUser {
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
-  isDemoMode: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-const DEMO_KEY = 'golden-proposal:demo-user';
+const SESSION_KEY = 'golden-proposal:admin-session';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (isSupabaseConfigured && supabase) {
-      let mounted = true;
-      supabase.auth.getSession().then(({ data }) => {
-        if (!mounted) return;
-        const u = data.session?.user;
-        setUser(u ? { id: u.id, email: u.email ?? '' } : null);
-        setLoading(false);
-      });
-      const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-        const u = session?.user;
-        setUser(u ? { id: u.id, email: u.email ?? '' } : null);
-        setLoading(false);
-      });
-      return () => {
-        mounted = false;
-        listener.subscription.unsubscribe();
-      };
-    }
-
-    // Demo mode: a local stand-in session so the dashboard is fully testable
-    // before Supabase credentials are configured.
     try {
-      const raw = window.localStorage.getItem(DEMO_KEY);
+      const raw = window.localStorage.getItem(SESSION_KEY);
       if (raw) setUser(JSON.parse(raw) as AuthUser);
     } catch {
       /* ignore */
@@ -66,31 +53,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!cleanEmail.includes('@')) throw new Error('Please enter a valid email address.');
     if (password.length < 4) throw new Error('Password must be at least 4 characters.');
 
-    if (isSupabaseConfigured && supabase) {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: cleanEmail,
-        password,
-      });
-      if (error) throw new Error(error.message);
-      if (data.user) setUser({ id: data.user.id, email: data.user.email ?? cleanEmail });
-      return;
-    }
-
-    const demoUser: AuthUser = { id: 'demo-owner', email: cleanEmail };
+    const localUser: AuthUser = { id: 'local-admin', email: cleanEmail };
     try {
-      window.localStorage.setItem(DEMO_KEY, JSON.stringify(demoUser));
+      window.localStorage.setItem(SESSION_KEY, JSON.stringify(localUser));
     } catch {
       /* ignore */
     }
-    setUser(demoUser);
+    setUser(localUser);
   }, []);
 
   const logout = useCallback(async () => {
-    if (isSupabaseConfigured && supabase) {
-      await supabase.auth.signOut();
-    }
     try {
-      window.localStorage.removeItem(DEMO_KEY);
+      window.localStorage.removeItem(SESSION_KEY);
     } catch {
       /* ignore */
     }
@@ -98,7 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user, loading, isDemoMode: !isSupabaseConfigured, login, logout }),
+    () => ({ user, loading, login, logout }),
     [user, loading, login, logout],
   );
 

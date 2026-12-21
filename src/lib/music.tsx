@@ -8,7 +8,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { MUSIC_URL } from './supabase';
+/** Optional licensed MP3 (e.g. `/music.mp3` in /public). Unset = built-in score. */
+const MUSIC_URL = (import.meta.env.VITE_MUSIC_URL as string | undefined) || '';
 
 /**
  * Romantic background music, gracefully handled.

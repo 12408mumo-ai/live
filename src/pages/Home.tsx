@@ -13,7 +13,6 @@ import {
 import Particles from '../components/Particles';
 import Butterfly from '../components/Butterfly';
 import { GoldButton, Divider } from '../components/ui';
-import { useAuth } from '../lib/auth';
 
 const fadeUp = (delay: number) => ({
   initial: { opacity: 0, y: 26 },
@@ -50,7 +49,7 @@ const FEATURES = [
   {
     icon: ShieldCheck,
     title: 'Yours, protected',
-    text: 'The dashboard sits behind your login with Supabase Row Level Security. She needs no account at all.',
+    text: 'Your proposals live only in your browser’s web storage, and each link carries its letter with it. She needs no account at all.',
   },
 ];
 
@@ -61,7 +60,6 @@ const STEPS = [
 ];
 
 export default function Home() {
-  const { isDemoMode } = useAuth();
 
   return (
     <div className="relative min-h-[100dvh] overflow-x-hidden bg-ink">
@@ -137,25 +135,14 @@ export default function Home() {
             </Link>
           </motion.div>
 
-          {isDemoMode ? (
-            <motion.p
-              {...fadeUp(0.9)}
-              className="relative mt-6 max-w-xl rounded-2xl border border-gold/25 bg-coal/80 px-5 py-3 text-sm leading-relaxed text-muted"
-            >
-              <span className="font-semibold text-gold-light">Demo mode:</span> proposals are stored in
-              this browser until you add your free Supabase keys — then everything persists in the
-              cloud. Setup takes about five minutes; see the{' '}
-              <a
-                href="https://github.com/12408mumo-ai/live#readme"
-                target="_blank"
-                rel="noreferrer"
-                className="text-gold-light underline underline-offset-4 hover:text-gold"
-              >
-                setup guide
-              </a>
-              .
-            </motion.p>
-          ) : null}
+          <motion.p
+            {...fadeUp(0.9)}
+            className="relative mt-6 max-w-xl rounded-2xl border border-gold/25 bg-coal/80 px-5 py-3 text-sm leading-relaxed text-muted"
+          >
+            <span className="font-semibold text-gold-light">Web storage only — no server, no database.</span>{' '}
+            Proposals live in your browser, and each golden link carries its letter with it, so it
+            opens beautifully on her phone too.
+          </motion.p>
         </section>
 
         {/* --------------------------------------------------------- steps */}

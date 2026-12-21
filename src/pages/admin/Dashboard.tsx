@@ -21,9 +21,9 @@ import {
   X,
 } from 'lucide-react';
 import { deleteProposal, listProposals } from '../../lib/proposalService';
-import { absoluteProposalUrl, proposalPath } from '../../lib/poem';
+import { proposalPath } from '../../lib/poem';
+import { proposalLinkPath, proposalUrl } from '../../lib/linkPayload';
 import { copyText } from '../../lib/clipboard';
-import { useAuth } from '../../lib/auth';
 import { formatDate, formatDateTime } from '../../components/ui';
 import type { Proposal } from '../../lib/types';
 
@@ -61,7 +61,6 @@ function StatusBadge({ proposal }: { proposal: Proposal }) {
 }
 
 export default function Dashboard() {
-  const { user } = useAuth();
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -75,13 +74,13 @@ export default function Dashboard() {
     setLoading(true);
     setError(null);
     try {
-      setProposals(await listProposals(user?.id ?? null));
+      setProposals(await listProposals());
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load your proposals.');
     } finally {
       setLoading(false);
     }
-  }, [user?.id]);
+  }, []);
 
   useEffect(() => {
     void load();
@@ -109,7 +108,7 @@ export default function Dashboard() {
   }, [proposals, search]);
 
   const handleCopy = async (proposal: Proposal) => {
-    const ok = await copyText(absoluteProposalUrl(proposal.unique_slug));
+    const ok = await copyText(proposalUrl(proposal));
     if (ok) {
       setCopiedId(proposal.id);
       setToast(`Link for ${proposal.recipient_name} copied — ready to send.`);
@@ -247,7 +246,7 @@ export default function Dashboard() {
                         <h3 className="font-display text-2xl text-ivory">{proposal.recipient_name}</h3>
                         <StatusBadge proposal={proposal} />
                       </div>
-                      <p className="mt-1.5 truncate text-sm text-gold-light/90" title={absoluteProposalUrl(proposal.unique_slug)}>
+                      <p className="mt-1.5 truncate text-sm text-gold-light/90" title={proposalUrl(proposal)}>
                         {proposalPath(proposal.unique_slug)}
                       </p>
                       <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
@@ -282,7 +281,7 @@ export default function Dashboard() {
                         {copiedId === proposal.id ? 'Copied' : 'Copy link'}
                       </button>
                       <Link
-                        to={`${proposalPath(proposal.unique_slug)}?preview=1`}
+                        to={proposalLinkPath(proposal, true)}
                         target="_blank"
                         rel="noreferrer"
                         className="gold-ring-focus inline-flex min-h-[44px] items-center gap-2 rounded-full border border-gold/40 px-4 py-2 text-sm font-medium text-gold-light transition-colors hover:bg-gold/10"

@@ -15,9 +15,9 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { createProposal, getProposalById, updateProposal } from '../../lib/proposalService';
-import { absoluteProposalUrl, generatePoem, proposalPath, slugifyName, tidyName } from '../../lib/poem';
+import { generatePoem, proposalPath, slugifyName, tidyName } from '../../lib/poem';
+import { proposalLinkPath, proposalUrl } from '../../lib/linkPayload';
 import { copyText } from '../../lib/clipboard';
-import { useAuth } from '../../lib/auth';
 import { Divider, GoldButton, inputClassName } from '../../components/ui';
 import type { Proposal } from '../../lib/types';
 
@@ -28,7 +28,6 @@ const MAX_POEM = 4000;
 export default function ProposalForm() {
   const { id } = useParams<{ id?: string }>();
   const isEdit = Boolean(id);
-  const { user } = useAuth();
   const navigate = useNavigate();
 
   const [name, setName] = useState('');
@@ -99,8 +98,8 @@ export default function ProposalForm() {
     ? `${slugifyName(name.trim())}-xxxxxxxx`
     : 'her-name-xxxxxxxx';
 
-  const handleCopy = async (slug: string) => {
-    const ok = await copyText(absoluteProposalUrl(slug));
+  const handleCopy = async (proposal: Proposal) => {
+    const ok = await copyText(proposalUrl(proposal));
     if (ok) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2200);
@@ -130,7 +129,7 @@ export default function ProposalForm() {
       };
       const result = isEdit && id
         ? await updateProposal(id, input)
-        : await createProposal(input, user?.id ?? null);
+        : await createProposal(input);
       setSaved(result);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
@@ -218,12 +217,12 @@ export default function ProposalForm() {
             </p>
 
             <div className="mt-5 flex flex-col gap-2 rounded-2xl border border-gold/25 bg-ink/70 p-3 sm:flex-row sm:items-center">
-              <code className="min-w-0 flex-1 truncate px-2 py-1.5 text-sm text-gold-light" title={absoluteProposalUrl(saved.unique_slug)}>
-                {absoluteProposalUrl(saved.unique_slug)}
+              <code className="min-w-0 flex-1 truncate px-2 py-1.5 text-sm text-gold-light" title={proposalUrl(saved)}>
+                {proposalUrl(saved)}
               </code>
               <button
                 type="button"
-                onClick={() => void handleCopy(saved.unique_slug)}
+                onClick={() => void handleCopy(saved)}
                 className="gold-ring-focus inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-gold-deep via-gold to-gold-light px-5 py-2 text-sm font-bold text-ink transition hover:brightness-110"
               >
                 {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
@@ -233,7 +232,7 @@ export default function ProposalForm() {
 
             <div className="mt-5 flex flex-wrap gap-2.5">
               <Link
-                to={`${proposalPath(saved.unique_slug)}?preview=1`}
+                to={proposalLinkPath(saved, true)}
                 target="_blank"
                 rel="noreferrer"
                 className="gold-ring-focus inline-flex min-h-[48px] items-center gap-2 rounded-full border border-gold/50 px-6 py-2.5 font-semibold text-gold-light transition-colors hover:bg-gold/10"

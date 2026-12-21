@@ -1,14 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { AlertCircle, Heart, Lock, Mail } from 'lucide-react';
+import { AlertCircle, HardDrive, Heart, Lock, Mail } from 'lucide-react';
 import Particles from '../../components/Particles';
 import Butterfly from '../../components/Butterfly';
 import { GoldButton, FullPageSpinner, inputClassName, Divider } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 
 export default function AdminLogin() {
-  const { user, loading, login, isDemoMode } = useAuth();
+  const { user, loading, login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from || '/admin/proposals';
@@ -72,30 +72,14 @@ export default function AdminLogin() {
         </div>
 
         <div className="rounded-[1.75rem] border border-gold/25 bg-coal/90 p-6 shadow-card backdrop-blur sm:p-8">
-          {isDemoMode ? (
-            <div className="mb-6 rounded-2xl border border-gold/30 bg-gold/10 px-4 py-3 text-sm leading-relaxed text-muted" role="status">
-              <p className="font-semibold text-gold-light">Demo mode — no Supabase keys yet</p>
-              <p className="mt-1">
-                Enter any email and a password of 4+ characters to explore the full dashboard.
-                Proposals are stored safely in this browser for now. Add your Supabase URL + anon key
-                (see the{' '}
-                <a
-                  href="https://github.com/12408mumo-ai/live#readme"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-gold-light underline underline-offset-4"
-                >
-                  setup guide
-                </a>
-                ) to go live — the app switches automatically.
-              </p>
-            </div>
-          ) : (
-            <p className="mb-6 flex items-center gap-2 rounded-2xl border border-gold/25 bg-gold/10 px-4 py-3 text-sm text-muted" role="status">
-              <Lock className="h-4 w-4 shrink-0 text-gold-light" aria-hidden="true" />
-              Connected to Supabase — sign in with your admin account.
-            </p>
-          )}
+          <p className="mb-6 flex items-start gap-2.5 rounded-2xl border border-gold/25 bg-gold/10 px-4 py-3 text-sm leading-relaxed text-muted" role="status">
+            <HardDrive className="mt-0.5 h-4 w-4 shrink-0 text-gold-light" aria-hidden="true" />
+            <span>
+              <span className="font-semibold text-gold-light">Web storage only.</span> Your proposals
+              are saved in this browser — no database, no server, no account to create. Enter any
+              email and a 4+ character password to open your desk on this device.
+            </span>
+          </p>
 
           <form onSubmit={handleSubmit} noValidate className="space-y-5">
             <div>
@@ -144,15 +128,15 @@ export default function AdminLogin() {
 
             <GoldButton type="submit" loading={submitting} className="w-full min-h-[52px]">
               <Heart className="h-5 w-5 fill-ink" aria-hidden="true" />
-              {isDemoMode ? 'Enter demo dashboard' : 'Sign in'}
+              Open my letter desk
             </GoldButton>
           </form>
 
           <Divider className="my-6" />
           <p className="text-center text-xs leading-relaxed text-muted/85">
-            {isDemoMode
-              ? 'Demo login is only for trying the app before Supabase is configured.'
-              : 'Public sign-up is disabled. Only your admin account can sign in here.'}
+            Your desk lives in this browser’s web storage. Clearing site data will remove your
+            proposals here — but links you’ve already sent keep working, because each link carries
+            its own letter.
           </p>
         </div>
 

@@ -40,10 +40,9 @@ const make = (name: string) =>
       custom_message: 'A line only for you.',
       personalized_poem: poem.generatePoem(name, 0),
     },
-    null,
   );
 
-describe('demo-mode proposal lifecycle (multiple proposals)', () => {
+describe('web-storage proposal lifecycle (multiple proposals)', () => {
   it('creates several proposals, each with its own unique link', async () => {
     const amara = await make('Amara');
     const zuri = await make('Zuri');
@@ -113,7 +112,7 @@ describe('demo-mode proposal lifecycle (multiple proposals)', () => {
 
   it('lists proposals newest-first, including the seeded samples', async () => {
     const amara = await make('Amara');
-    const list = await service.listProposals(null);
+    const list = await service.listProposals();
     expect(list[0]?.unique_slug).toBe(amara.unique_slug);
     expect(list.some((p) => p.unique_slug === 'amara-golden1')).toBe(true);
   });

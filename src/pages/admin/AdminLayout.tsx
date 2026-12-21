@@ -10,7 +10,7 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
   }`;
 
 export default function AdminLayout() {
-  const { user, logout, isDemoMode } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -35,11 +35,9 @@ export default function AdminLayout() {
             </span>
           </Link>
 
-          {isDemoMode ? (
-            <span className="rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-gold-light">
-              Demo mode
-            </span>
-          ) : null}
+          <span className="rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-gold-light">
+            Web storage · this device
+          </span>
 
           <nav className="ml-auto flex items-center gap-1.5 sm:gap-2" aria-label="Dashboard">
             <NavLink to="/admin/proposals" end className={navClass}>
@@ -55,7 +53,7 @@ export default function AdminLayout() {
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-2 px-5 pb-3 sm:px-8">
           <p className="text-xs text-muted">
             Signed in as <span className="text-ivory">{user?.email}</span>
-            {isDemoMode ? ' · stored in this browser until Supabase is connected' : ''}
+             · proposals saved in this browser’s web storage
           </p>
           <button
             type="button"
