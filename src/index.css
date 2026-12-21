@@ -1,0 +1,149 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  background-color: #080808;
+  color: #f5f0e6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  overflow-x: hidden;
+}
+
+::selection {
+  background: rgba(212, 175, 55, 0.4);
+  color: #080808;
+}
+
+/* Elegant thin scrollbar for admin panels */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(212, 175, 55, 0.45) transparent;
+}
+
+/* ---------------------------------------------------------------- gold text */
+.text-gold-gradient {
+  background: linear-gradient(
+    105deg,
+    #9a7b24 0%,
+    #d4af37 22%,
+    #f5de9a 48%,
+    #d4af37 72%,
+    #9a7b24 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.gold-glow-text {
+  text-shadow:
+    0 0 18px rgba(212, 175, 55, 0.45),
+    0 0 46px rgba(212, 175, 55, 0.18);
+}
+
+.gold-ring-focus {
+  outline: none;
+}
+.gold-ring-focus:focus-visible {
+  outline: 2px solid #d4af37;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px rgba(212, 175, 55, 0.18);
+}
+
+/* ------------------------------------------------------------ butterfly wings */
+.butterfly-wing-left,
+.butterfly-wing-right {
+  transform-box: fill-box;
+  will-change: transform;
+}
+.butterfly-wing-left {
+  transform-origin: 100% 50%;
+  animation: wing-flap-left 0.34s ease-in-out infinite alternate;
+}
+.butterfly-wing-right {
+  transform-origin: 0% 50%;
+  animation: wing-flap-right 0.34s ease-in-out infinite alternate;
+}
+@keyframes wing-flap-left {
+  from {
+    transform: scaleX(1) rotate(0deg);
+  }
+  to {
+    transform: scaleX(0.38) rotate(-7deg);
+  }
+}
+@keyframes wing-flap-right {
+  from {
+    transform: scaleX(1) rotate(0deg);
+  }
+  to {
+    transform: scaleX(0.38) rotate(7deg);
+  }
+}
+
+/* Gentle idle bob for settled butterflies / floating decor */
+@keyframes gentle-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-9px);
+  }
+}
+.animate-gentle-bob {
+  animation: gentle-bob 3.6s ease-in-out infinite;
+}
+
+@keyframes soft-pulse-glow {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.08);
+  }
+}
+.animate-soft-pulse {
+  animation: soft-pulse-glow 4s ease-in-out infinite;
+}
+
+/* Shimmering hairline under headings */
+.gold-hairline {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(212, 175, 55, 0.85) 18%,
+    rgba(245, 222, 154, 0.95) 50%,
+    rgba(212, 175, 55, 0.85) 82%,
+    transparent
+  );
+}
+
+/* --------------------------------------------- reduced motion: calm everything */
+@media (prefers-reduced-motion: reduce) {
+  .butterfly-wing-left,
+  .butterfly-wing-right,
+  .animate-gentle-bob,
+  .animate-soft-pulse {
+    animation: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}

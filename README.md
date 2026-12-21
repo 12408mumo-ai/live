@@ -1,1 +1,94 @@
-# live
+# Golden Proposal — a personalized romantic proposal app
+
+A black-and-gold, mobile-first web app for asking someone to be your girlfriend — beautifully.
+
+You enter her name in a private dashboard, shape a personalized poem around it, and receive a **unique golden link** (`/proposal/amara-x7k2p9q4`). When she opens it, she travels through five animated scenes:
+
+1. **The introduction** — golden particles, a glowing “Hello, *Amara*…”, and an *Open My Letter* button.
+2. **The love letter** — your poem revealed line by line, with your own P.S. line if you add one.
+3. **The butterflies** — two golden butterflies fly in from opposite sides and settle above *“AMARA, WILL YOU BE MY GIRLFRIEND?”*
+4. **The famous buttons** — every playful **NO** makes **YES** grow (eventually filling her screen), with teasing pleas along the way. She can always decline honestly via a gentle opt-out — never trapped.
+5. **The celebration** — “YAAAAAY!”, falling petals, blooming golden flowers, rising hearts, and dancing butterflies when she says YES.
+
+Soft romantic music starts after her first tap (browser autoplay rules), with a mute toggle she controls. Reduced-motion preferences are respected throughout.
+
+## Web storage only — no database, no server storage
+
+This app deliberately uses **no external storage and no backend**. Everything lives in browser
+web storage (`localStorage`):
+
+- **On your device:** proposals are saved in this browser’s web storage so your dashboard can list, edit, copy and delete them. Your local sign-in session lives here too.
+- **In every link:** because she’ll open the link on *her* phone — where your browser storage doesn’t exist — each golden link **carries its own letter** encoded in the URL fragment (`/proposal/amara-x7k2p9q4#d=…`). The fragment never leaves her browser, and the link opens correctly anywhere with no account and nothing stored server-side.
+- **Opened / YES stamps** are recorded in the web storage of the device that opens the link. Open her link in the same browser as your dashboard and you’ll see the status update there immediately.
+
+Good to know:
+
+- Clearing your browser’s site data removes proposals from *your dashboard on that device* — but links you’ve already sent keep working, because each carries its own letter.
+- Send the **full** link exactly as copied (including the `#d=…` part) — if a messaging app trims it, the letter can’t reassemble. The recipient page says so kindly if that ever happens.
+- No environment variables or credentials are required to run or deploy.
+
+## Tech stack
+
+- **React + Vite + TypeScript**
+- **Tailwind CSS** (custom black-and-gold palette: `#080808`, `#121212`, `#D4AF37`, `#F5DE9A`, `#F5F0E6`, `#B8B0A0`)
+- **Framer Motion** · **Lucide icons** · **React Router**
+- **Browser web storage** (`localStorage`) for all persistence — zero backend
+
+## Routes
+
+| Route | What it is |
+| --- | --- |
+| `/` | Landing page with a live sample proposal |
+| `/admin` | Admin sign-in (local, device-only) |
+| `/admin/proposals` | Dashboard: stats, search, copy/preview/edit/delete |
+| `/admin/proposals/create` | Create a proposal (name, poem generator + editor, custom line) |
+| `/admin/proposals/edit/:id` | Edit a proposal (its link never changes) |
+| `/proposal/:uniqueSlug` | Her private experience — no login needed |
+| `/proposal/:uniqueSlug?preview=1` | Preview from the dashboard (visits don’t count as opens) |
+
+## Run it locally
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm test           # poem / slug / link-payload / data-layer unit tests
+npm run build      # production build (type-checks first)
+```
+
+Sign in at `/admin` with any email and a 4+ character password — that opens your letter desk on
+this device. Two sample proposals are seeded on first run.
+
+## Deploy (optional static hosting)
+
+The app is a purely static site — host it anywhere static files are served. A `vercel.json` is
+included for Vercel (Vite build + SPA rewrites so `/proposal/…` deep links work); no environment
+variables are needed. Just import the repo and deploy.
+
+## Background music
+
+By default the app plays a **built-in, royalty-free generative score** (soft piano-like tones over warm pads, synthesized with the Web Audio API) — no audio file to license or host.
+
+Prefer your own track? Host an `.mp3` you have the rights to (for example `public/music.mp3`) and set:
+
+```
+VITE_MUSIC_URL=/music.mp3
+```
+
+Music only starts after she taps *Open My Letter* (autoplay policy), the toggle remembers her mute choice for the session, and any audio failure is swallowed gracefully — the experience never depends on it.
+
+## Project structure
+
+```
+src/
+  lib/        proposalService (web storage) · linkPayload (self-contained links) · poem generator · local auth · music engine
+  scenes/     Intro · Letter · Question (butterflies + YES/NO) · Celebration · gentle decline
+  components/ Particles · Butterfly · CelebrationDecor (petals/flowers/hearts) · MusicToggle · UI primitives
+  pages/      Home · ProposalPage (recipient) · admin/ (login, dashboard, create/edit)
+```
+
+## Testing checklist (manual, ~2 minutes)
+
+1. `npm test` — 19 unit tests cover poem personalization, slug uniqueness/format, self-contained link encoding (including on a device with empty storage), and the full create → open → answer → edit → delete lifecycle.
+2. Open `/proposal/demo-amara?preview=1` on your phone: scenes advance, butterflies fly in, NO grows YES, honest decline works, YES celebrates; music toggle works after *Open My Letter*.
+3. Sign in at `/admin`, create proposals for two different names, copy both **full** links, and confirm each opens the correct name/poem — including in a private/incognito window, where your browser storage doesn’t exist.
+4. `npm run build` must pass cleanly (TypeScript strict) before deploying.
