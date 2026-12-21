@@ -18,6 +18,7 @@ class MemoryStorage {
 }
 
 let service: typeof import('./proposalService');
+let themeLib: typeof import('./theme');
 let poem: typeof import('./poem');
 
 beforeAll(async () => {
@@ -27,6 +28,7 @@ beforeAll(async () => {
   });
   service = await import('./proposalService');
   poem = await import('./poem');
+  themeLib = await import('./theme');
 });
 
 beforeEach(() => {
@@ -73,8 +75,9 @@ describe('web-storage proposal lifecycle (multiple proposals)', () => {
     const amara = await make('Amara');
     const pub = await service.fetchPublicProposal(amara.unique_slug);
     expect(Object.keys(pub!).sort()).toEqual(
-      ['custom_message', 'personalized_poem', 'recipient_name', 'unique_slug'].sort(),
+      ['custom_message', 'personalized_poem', 'recipient_name', 'theme', 'unique_slug'].sort(),
     );
+    expect(pub?.theme?.id).toBe('black-gold');
   });
 
   it('returns null for unknown or deleted links', async () => {
@@ -116,4 +119,83 @@ describe('web-storage proposal lifecycle (multiple proposals)', () => {
     expect(list[0]?.unique_slug).toBe(amara.unique_slug);
     expect(list.some((p) => p.unique_slug === 'amara-golden1')).toBe(true);
   });
+
+describe('per-proposal themes (web storage)', () => {
+  it('retains a preset theme on create and on fetch', async () => {
+    const created = await service.createProposal({
+      recipient_name: 'Amara',
+      personalized_poem: poem.generatePoem('Amara', 0),
+      theme: themeLib.normalizeTheme('purple-fantasy'),
+    });
+    expect(created.theme.id).toBe('purple-fantasy');
+    expect(created.theme.accent).toBe('#a78bfa');
+    const pub = await service.fetchPublicProposal(created.unique_slug);
+    expect(pub?.theme?.id).toBe('purple-fantasy');
+    expect(pub?.theme?.butterfly).toBe('#a78bfa');
+  });
+
+  it('retains custom colors exactly', async () => {
+    const custom = themeLib.normalizeTheme({
+      id: 'custom',
+      background: '#101820',
+      accent: '#ff7a59',
+      accentSecondary: '#ffd9cf',
+      text: '#f5efe6',
+      buttonBg: '#ff7a59',
+      buttonText: '#1c0f0a',
+      butterfly: '#ffb347',
+      flower: '#ff8fa3',
+      particle: '#ffe29a',
+    });
+    const created = await service.createProposal({
+      recipient_name: 'Zuri',
+      personalized_poem: poem.generatePoem('Zuri', 1),
+      theme: custom,
+    });
+    const pub = await service.fetchPublicProposal(created.unique_slug);
+    expect(pub?.theme?.id).toBe('custom');
+    expect(pub?.theme?.accent).toBe('#ff7a59');
+    expect(pub?.theme?.flower).toBe('#ff8fa3');
+    expect(pub?.theme?.buttonText).toBe('#1c0f0a');
+  });
+
+  it('changing one proposal theme does not affect another', async () => {
+    const amara = await make('Amara');
+    const zuri = await service.createProposal({
+      recipient_name: 'Zuri',
+      personalized_poem: poem.generatePoem('Zuri', 2),
+      theme: themeLib.normalizeTheme('emerald-green'),
+    });
+    await service.updateProposal(amara.id, {
+      recipient_name: 'Amara',
+      custom_message: null,
+      personalized_poem: poem.generatePoem('Amara', 3),
+      theme: themeLib.normalizeTheme('red-romance'),
+    });
+    const amaraPub = await service.fetchPublicProposal(amara.unique_slug);
+    const zuriPub = await service.fetchPublicProposal(zuri.unique_slug);
+    expect(amaraPub?.theme?.id).toBe('red-romance');
+    expect(zuriPub?.theme?.id).toBe('emerald-green');
+  });
+
+  it('legacy stored proposals without a theme default to Black & Gold', async () => {
+    const legacy = {
+      id: 'legacy-1',
+      recipient_name: 'Nia',
+      custom_message: null,
+      personalized_poem: 'A poem from before themes existed.',
+      unique_slug: 'nia-legacy1',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      opened_at: null,
+      response: null,
+      response_at: null,
+    };
+    window.localStorage.setItem('golden-proposal:proposals:v1', JSON.stringify([legacy]));
+    const pub = await service.fetchPublicProposal('nia-legacy1');
+    expect(pub?.theme?.id).toBe('black-gold');
+    const listed = await service.listProposals();
+    expect(listed[0]?.theme.id).toBe('black-gold');
+  });
+});
 });

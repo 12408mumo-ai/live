@@ -1,10 +1,19 @@
 import { useEffect, useRef } from 'react';
+import { hexToRgbTriplet } from '../lib/theme';
+
+interface ParticlesProps {
+  density?: number;
+  /** Theme particle color (bright core). */
+  color?: string;
+  /** Theme accent color (soft halo). */
+  accentColor?: string;
+}
 
 /**
- * Slowly drifting golden dust on a canvas — GPU-friendly, capped particle
+ * Slowly drifting themed dust on a canvas — GPU-friendly, capped particle
  * count, paused for reduced-motion users (they get a calm static field).
  */
-export default function Particles({ density = 1 }: { density?: number }) {
+export default function Particles({ density = 1, color = '#F5DE9A', accentColor = '#D4AF37' }: ParticlesProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -53,12 +62,15 @@ export default function Particles({ density = 1 }: { density?: number }) {
       }));
     };
 
+    const coreRgb = hexToRgbTriplet(color);
+    const haloRgb = hexToRgbTriplet(accentColor);
+
     const drawMote = (m: Mote, t: number) => {
       const twinkle = reducedMotion ? m.alpha : m.alpha * (0.55 + 0.45 * Math.sin(t * m.speed * 60 + m.phase));
       const gradient = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.r * 4);
-      gradient.addColorStop(0, `rgba(245,222,154,${twinkle})`);
-      gradient.addColorStop(0.35, `rgba(212,175,55,${twinkle * 0.55})`);
-      gradient.addColorStop(1, 'rgba(212,175,55,0)');
+      gradient.addColorStop(0, `rgba(${coreRgb},${twinkle})`);
+      gradient.addColorStop(0.35, `rgba(${haloRgb},${twinkle * 0.55})`);
+      gradient.addColorStop(1, `rgba(${haloRgb},0)`);
       ctx.fillStyle = gradient;
       ctx.beginPath();
       ctx.arc(m.x, m.y, m.r * 4, 0, Math.PI * 2);
@@ -90,7 +102,7 @@ export default function Particles({ density = 1 }: { density?: number }) {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize);
     };
-  }, [density]);
+  }, [density, color, accentColor]);
 
   return (
     <canvas

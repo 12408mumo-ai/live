@@ -1,20 +1,23 @@
 /** @type {import('tailwindcss').Config} */
+// The palette is wired to CSS custom properties (RGB triplets, set on :root
+// in index.css and overridden per-proposal by the chosen theme), so the
+// recipient experience re-skins itself while the admin stays Black & Gold.
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
-        ink: '#080808',
-        coal: '#121212',
-        coal2: '#1a1a1a',
+        ink: 'rgb(var(--color-bg) / <alpha-value>)',
+        coal: 'rgb(var(--color-surface) / <alpha-value>)',
+        coal2: 'rgb(var(--color-surface) / <alpha-value>)',
         gold: {
-          DEFAULT: '#D4AF37',
-          light: '#F5DE9A',
-          pale: '#FBF3D5',
-          deep: '#9A7B24',
+          DEFAULT: 'rgb(var(--color-accent) / <alpha-value>)',
+          light: 'rgb(var(--color-accent2) / <alpha-value>)',
+          pale: 'rgb(var(--color-accent-pale) / <alpha-value>)',
+          deep: 'rgb(var(--color-accent-deep) / <alpha-value>)',
         },
-        ivory: '#F5F0E6',
-        muted: '#B8B0A0',
+        ivory: 'rgb(var(--color-text) / <alpha-value>)',
+        muted: 'rgb(var(--color-muted) / <alpha-value>)',
       },
       fontFamily: {
         display: ['"Playfair Display"', 'Georgia', 'serif'],
@@ -22,8 +25,8 @@ export default {
         sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
       },
       boxShadow: {
-        gold: '0 0 24px rgba(212,175,55,0.35), 0 0 64px rgba(212,175,55,0.12)',
-        goldsm: '0 0 12px rgba(212,175,55,0.28)',
+        gold: '0 0 24px rgb(var(--color-accent) / 0.35), 0 0 64px rgb(var(--color-accent) / 0.12)',
+        goldsm: '0 0 12px rgb(var(--color-accent) / 0.28)',
         card: '0 18px 50px rgba(0,0,0,0.55)',
       },
     },

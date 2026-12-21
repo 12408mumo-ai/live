@@ -4,6 +4,18 @@
 
 :root {
   color-scheme: dark;
+  /* Default Black & Gold theme (RGB triplets). A proposal's chosen theme
+     overrides these custom properties on its page subtree. */
+  --color-bg: 8 8 8;
+  --color-surface: 18 18 18;
+  --color-accent: 212 175 55;
+  --color-accent2: 245 222 154;
+  --color-accent-deep: 154 123 36;
+  --color-accent-pale: 251 243 213;
+  --color-text: 245 240 230;
+  --color-muted: 184 176 160;
+  --color-btn-bg: 212 175 55;
+  --color-btn-text: 8 8 8;
 }
 
 html,
@@ -20,25 +32,25 @@ body {
 }
 
 ::selection {
-  background: rgba(212, 175, 55, 0.4);
-  color: #080808;
+  background: rgb(var(--color-accent) / 0.4);
+  color: rgb(var(--color-bg));
 }
 
 /* Elegant thin scrollbar for admin panels */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(212, 175, 55, 0.45) transparent;
+  scrollbar-color: rgb(var(--color-accent) / 0.45) transparent;
 }
 
 /* ---------------------------------------------------------------- gold text */
 .text-gold-gradient {
   background: linear-gradient(
     105deg,
-    #9a7b24 0%,
-    #d4af37 22%,
-    #f5de9a 48%,
-    #d4af37 72%,
-    #9a7b24 100%
+    rgb(var(--color-accent-deep)) 0%,
+    rgb(var(--color-accent)) 22%,
+    rgb(var(--color-accent2)) 48%,
+    rgb(var(--color-accent)) 72%,
+    rgb(var(--color-accent-deep)) 100%
   );
   -webkit-background-clip: text;
   background-clip: text;
@@ -47,17 +59,30 @@ body {
 
 .gold-glow-text {
   text-shadow:
-    0 0 18px rgba(212, 175, 55, 0.45),
-    0 0 46px rgba(212, 175, 55, 0.18);
+    0 0 18px rgb(var(--color-accent) / 0.45),
+    0 0 46px rgb(var(--color-accent) / 0.18);
+}
+
+/* Primary proposal button — follows the theme's button colors */
+.btn-theme {
+  background-image: linear-gradient(
+    120deg,
+    rgb(var(--color-btn-bg)) 0%,
+    rgb(var(--color-accent2)) 135%
+  );
+  color: rgb(var(--color-btn-text));
+}
+.btn-theme:hover {
+  filter: brightness(1.08);
 }
 
 .gold-ring-focus {
   outline: none;
 }
 .gold-ring-focus:focus-visible {
-  outline: 2px solid #d4af37;
+  outline: 2px solid rgb(var(--color-accent));
   outline-offset: 3px;
-  box-shadow: 0 0 0 6px rgba(212, 175, 55, 0.18);
+  box-shadow: 0 0 0 6px rgb(var(--color-accent) / 0.18);
 }
 
 /* ------------------------------------------------------------ butterfly wings */
@@ -126,9 +151,9 @@ body {
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(212, 175, 55, 0.85) 18%,
-    rgba(245, 222, 154, 0.95) 50%,
-    rgba(212, 175, 55, 0.85) 82%,
+    rgb(var(--color-accent) / 0.85) 18%,
+    rgb(var(--color-accent2) / 0.95) 50%,
+    rgb(var(--color-accent) / 0.85) 82%,
     transparent
   );
 }

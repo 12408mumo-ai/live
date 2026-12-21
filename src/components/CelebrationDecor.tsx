@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Heart } from 'lucide-react';
 import Butterfly from './Butterfly';
@@ -8,11 +8,20 @@ export function GoldenFlower({
   className = '',
   delay = 0,
   size = 90,
+  mainColor = '#D4AF37',
+  softColor = '#F5DE9A',
+  deepColor = '#9A7B24',
 }: {
   className?: string;
   delay?: number;
   size?: number;
+  mainColor?: string;
+  softColor?: string;
+  deepColor?: string;
 }) {
+  const uid = useId().replace(/[:]/g, '');
+  const petalGrad = `petal-${uid}`;
+  const heartGrad = `fheart-${uid}`;
   const petals = Array.from({ length: 8 }, (_, i) => i * 45);
   const innerPetals = Array.from({ length: 8 }, (_, i) => i * 45 + 22);
   return (
@@ -27,15 +36,15 @@ export function GoldenFlower({
       transition={{ delay, type: 'spring', stiffness: 90, damping: 13 }}
     >
       <defs>
-        <linearGradient id="petal-gold" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#F5DE9A" />
-          <stop offset="55%" stopColor="#D4AF37" />
-          <stop offset="100%" stopColor="#9A7B24" />
+        <linearGradient id={petalGrad} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor={softColor} />
+          <stop offset="55%" stopColor={mainColor} />
+          <stop offset="100%" stopColor={deepColor} />
         </linearGradient>
-        <radialGradient id="flower-heart" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#FBF3D5" />
-          <stop offset="60%" stopColor="#F5DE9A" />
-          <stop offset="100%" stopColor="#C9A227" />
+        <radialGradient id={heartGrad} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor={softColor} />
+          <stop offset="60%" stopColor={mainColor} />
+          <stop offset="100%" stopColor={deepColor} />
         </radialGradient>
       </defs>
       <g transform="translate(50 50)">
@@ -46,7 +55,7 @@ export function GoldenFlower({
             cy="-26"
             rx="11"
             ry="24"
-            fill="url(#petal-gold)"
+            fill={`url(#${petalGrad})`}
             opacity="0.92"
             transform={`rotate(${deg})`}
           />
@@ -58,19 +67,29 @@ export function GoldenFlower({
             cy="-15"
             rx="7"
             ry="14"
-            fill="#F5DE9A"
+            fill={softColor}
             opacity="0.75"
             transform={`rotate(${deg})`}
           />
         ))}
-        <circle r="8.5" fill="url(#flower-heart)" stroke="#9A7B24" strokeWidth="0.8" />
+        <circle r="8.5" fill={`url(#${heartGrad})`} stroke={deepColor} strokeWidth="0.8" />
       </g>
     </motion.svg>
   );
 }
 
-/** Soft golden petals drifting down the celebration screen. */
-export function FallingPetals({ count = 26 }: { count?: number }) {
+/** Soft themed petals drifting down the celebration screen. */
+export function FallingPetals({
+  count = 26,
+  flowerColor = '#D4AF37',
+  softColor = '#F5DE9A',
+  deepColor = '#9A7B24',
+}: {
+  count?: number;
+  flowerColor?: string;
+  softColor?: string;
+  deepColor?: string;
+}) {
   const reduceMotion = useReducedMotion();
   const petals = useMemo(
     () =>
@@ -92,10 +111,10 @@ export function FallingPetals({ count = 26 }: { count?: number }) {
 
   const petalColor = (hue: number) =>
     hue > 0.72
-      ? 'linear-gradient(135deg,#FBF3D5,#E9CE7A)'
+      ? `linear-gradient(135deg,${softColor},${flowerColor})`
       : hue > 0.35
-        ? 'linear-gradient(135deg,#F5DE9A,#D4AF37)'
-        : 'linear-gradient(135deg,#E9CE7A,#9A7B24)';
+        ? `linear-gradient(135deg,${flowerColor},${softColor})`
+        : `linear-gradient(135deg,${flowerColor},${deepColor})`;
 
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
@@ -158,7 +177,7 @@ export function RisingHearts({ count = 10 }: { count?: number }) {
           }}
           transition={{ duration: heart.duration, delay: heart.delay, repeat: Infinity, ease: 'easeInOut' }}
         >
-          <Heart size={heart.size} className="fill-gold text-gold-light drop-shadow-[0_0_8px_rgba(212,175,55,0.7)]" />
+          <Heart size={heart.size} className="fill-gold text-gold-light" style={{ filter: 'drop-shadow(0 0 8px rgb(var(--color-accent) / 0.7))' }} />
         </motion.div>
       ))}
     </div>
@@ -193,7 +212,7 @@ export function HeartBurst() {
           animate={{ x: piece.x, y: piece.y, opacity: 0, scale: 1.15, rotate: piece.rotate }}
           transition={{ duration: 1.6, delay: piece.delay, ease: 'easeOut' }}
         >
-          <Heart size={piece.size} className="fill-gold text-gold-light drop-shadow-[0_0_10px_rgba(212,175,55,0.8)]" />
+          <Heart size={piece.size} className="fill-gold text-gold-light" style={{ filter: 'drop-shadow(0 0 10px rgb(var(--color-accent) / 0.8))' }} />
         </motion.span>
       ))}
     </div>
@@ -201,13 +220,21 @@ export function HeartBurst() {
 }
 
 /** Two butterflies dancing around the celebration text. */
-export function DancingButterflies() {
+export function DancingButterflies({
+  mainColor,
+  softColor,
+  deepColor,
+}: {
+  mainColor?: string;
+  softColor?: string;
+  deepColor?: string;
+}) {
   const reduceMotion = useReducedMotion();
   if (reduceMotion) {
     return (
       <>
-        <Butterfly className="absolute left-[8%] top-[16%] w-12 opacity-80" />
-        <Butterfly variant="pale" className="absolute right-[8%] top-[24%] w-10 opacity-80" flipped />
+        <Butterfly className="absolute left-[8%] top-[16%] w-12 opacity-80" mainColor={mainColor} softColor={softColor} deepColor={deepColor} />
+        <Butterfly variant="pale" className="absolute right-[8%] top-[24%] w-10 opacity-80" flipped mainColor={mainColor} softColor={softColor} deepColor={deepColor} />
       </>
     );
   }
@@ -223,7 +250,7 @@ export function DancingButterflies() {
         transition={{ duration: 11, repeat: Infinity, ease: 'easeInOut' }}
         aria-hidden="true"
       >
-        <Butterfly className="w-14 sm:w-16" />
+        <Butterfly className="w-14 sm:w-16" mainColor={mainColor} softColor={softColor} deepColor={deepColor} />
       </motion.div>
       <motion.div
         className="absolute right-[6%] top-[20%]"
@@ -235,7 +262,7 @@ export function DancingButterflies() {
         transition={{ duration: 13, repeat: Infinity, ease: 'easeInOut', delay: 1.2 }}
         aria-hidden="true"
       >
-        <Butterfly variant="pale" className="w-11 sm:w-14" flipped />
+        <Butterfly variant="pale" className="w-11 sm:w-14" flipped mainColor={mainColor} softColor={softColor} deepColor={deepColor} />
       </motion.div>
     </>
   );
