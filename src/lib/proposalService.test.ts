@@ -19,6 +19,7 @@ class MemoryStorage {
 
 let service: typeof import('./proposalService');
 let themeLib: typeof import('./theme');
+let occasionsLib: typeof import('./occasions');
 let poem: typeof import('./poem');
 
 beforeAll(async () => {
@@ -29,6 +30,7 @@ beforeAll(async () => {
   service = await import('./proposalService');
   poem = await import('./poem');
   themeLib = await import('./theme');
+  occasionsLib = await import('./occasions');
 });
 
 beforeEach(() => {
@@ -75,7 +77,7 @@ describe('web-storage proposal lifecycle (multiple proposals)', () => {
     const amara = await make('Amara');
     const pub = await service.fetchPublicProposal(amara.unique_slug);
     expect(Object.keys(pub!).sort()).toEqual(
-      ['custom_message', 'personalized_poem', 'recipient_name', 'theme', 'unique_slug'].sort(),
+      ['animation', 'content', 'custom_message', 'occasion', 'occasionDetails', 'personalized_poem', 'recipient_name', 'theme', 'unique_slug'].sort(),
     );
     expect(pub?.theme?.id).toBe('black-gold');
   });
@@ -196,6 +198,44 @@ describe('per-proposal themes (web storage)', () => {
     expect(pub?.theme?.id).toBe('black-gold');
     const listed = await service.listProposals();
     expect(listed[0]?.theme.id).toBe('black-gold');
+  });
+});
+
+describe('multi-occasion storage', () => {
+  it('retains occasion, details, content and animation per proposal', async () => {
+    const created = await service.createProposal({
+      recipient_name: 'Vivian',
+      personalized_poem: occasionsLib.generateOccasionContent('birthday-wishes', 'Vivian', { date: 'March 21' }).poem,
+      occasion: 'birthday-wishes',
+      occasionDetails: { date: 'March 21' },
+      content: { closingTitle: 'Happy Birthday, Vivian!' },
+      animation: 'balloons',
+    });
+    const pub = await service.fetchPublicProposal(created.unique_slug);
+    expect(pub?.occasion).toBe('birthday-wishes');
+    expect(pub?.occasionDetails).toEqual({ date: 'March 21' });
+    expect(pub?.content?.closingTitle).toBe('Happy Birthday, Vivian!');
+    expect(pub?.animation).toBe('balloons');
+  });
+
+  it('legacy records without occasion fields default to the romantic proposal', async () => {
+    const legacy = {
+      id: 'legacy-occ-1',
+      recipient_name: 'Nia',
+      custom_message: null,
+      personalized_poem: 'An old-style poem.',
+      unique_slug: 'nia-legacy2',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      opened_at: null,
+      response: null,
+      response_at: null,
+    };
+    window.localStorage.setItem('golden-proposal:proposals:v1', JSON.stringify([legacy]));
+    const pub = await service.fetchPublicProposal('nia-legacy2');
+    expect(pub?.occasion).toBe('romantic-girlfriend');
+    expect(pub?.animation).toBe('petals');
+    expect(pub?.occasionDetails).toEqual({});
   });
 });
 });

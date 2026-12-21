@@ -30,7 +30,7 @@ interface MusicContextValue {
   playing: boolean;
   toggle: () => void;
   /** Begins playback (call from a user gesture). Safe to call repeatedly. */
-  start: () => void;
+  start: (mood?: MusicMood) => void;
   /** A gentle ascending chime for the YES moment. */
   playSuccessChime: () => void;
 }
@@ -45,7 +45,16 @@ const CHORDS: number[][] = [
   [41, 53, 57, 60, 65],
   [43, 55, 59, 62, 67],
 ];
-const MELODY_POOL = [72, 74, 76, 79, 81, 83, 84];
+export type MusicMood = 'romantic' | 'joyful' | 'festive' | 'calm' | 'elegant';
+
+/** Generative pools + tempo per occasion mood (royalty-free by construction). */
+const MOOD_CONFIG: Record<MusicMood, { pool: number[]; melodyMs: number; chordMs: number }> = {
+  romantic: { pool: [72, 74, 76, 79, 81, 83, 84], melodyMs: 2100, chordMs: 7000 },
+  joyful: { pool: [72, 76, 79, 81, 84, 88], melodyMs: 1500, chordMs: 6000 },
+  festive: { pool: [72, 74, 76, 79, 81, 84], melodyMs: 1700, chordMs: 6000 },
+  calm: { pool: [69, 72, 74, 76, 79], melodyMs: 2700, chordMs: 8600 },
+  elegant: { pool: [71, 74, 76, 79, 81, 83], melodyMs: 2400, chordMs: 8000 },
+};
 
 export function MusicProvider({ children }: { children: ReactNode }) {
   const [muted, setMuted] = useState<boolean>(() => {
@@ -133,7 +142,8 @@ export function MusicProvider({ children }: { children: ReactNode }) {
     setPlaying(false);
   }, [clearTimers]);
 
-  const startGenerative = useCallback(() => {
+  const startGenerative = useCallback((mood: MusicMood = 'romantic') => {
+    const moodConfig = MOOD_CONFIG[mood] ?? MOOD_CONFIG.romantic;
     const ctx = ensureContext();
     if (!ctx || !masterRef.current) return;
     try {
@@ -159,10 +169,10 @@ export function MusicProvider({ children }: { children: ReactNode }) {
       if (mutedRef.current) return;
       const drift = Math.floor(Math.random() * 3) - 1;
       melodyIndexRef.current = Math.min(
-        MELODY_POOL.length - 1,
+        moodConfig.pool.length - 1,
         Math.max(0, melodyIndexRef.current + drift),
       );
-      const midi = MELODY_POOL[melodyIndexRef.current];
+      const midi = moodConfig.pool[melodyIndexRef.current];
       tone(midiToFreq(midi), 0, 3.2, 0.07, 'triangle');
       if (Math.random() > 0.6) {
         tone(midiToFreq(midi + 7), 0.35, 2.4, 0.03, 'triangle');
@@ -171,11 +181,12 @@ export function MusicProvider({ children }: { children: ReactNode }) {
 
     playChord();
     window.setTimeout(() => !mutedRef.current && playMelody(), 900);
-    timersRef.current.push(window.setInterval(playChord, 7000));
-    timersRef.current.push(window.setInterval(playMelody, 2100));
+    melodyIndexRef.current = Math.min(melodyIndexRef.current, moodConfig.pool.length - 1);
+    timersRef.current.push(window.setInterval(playChord, moodConfig.chordMs));
+    timersRef.current.push(window.setInterval(playMelody, moodConfig.melodyMs));
   }, [ensureContext, tone]);
 
-  const start = useCallback(() => {
+  const start = useCallback((mood: MusicMood = 'romantic') => {
     if (mutedRef.current || startedRef.current) return;
     try {
       if (MUSIC_URL) {
@@ -194,11 +205,11 @@ export function MusicProvider({ children }: { children: ReactNode }) {
             // Licensed track unavailable/blocked — fall back to the
             // built-in score so the moment still feels musical.
             startedRef.current = false;
-            startGenerative();
+            startGenerative(mood);
           });
         return;
       }
-      startGenerative();
+      startGenerative(mood);
     } catch {
       /* never depend on music working */
       startedRef.current = false;

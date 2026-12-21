@@ -28,14 +28,21 @@ interface QuestionSceneProps {
   onYes: () => void;
   onDecline: () => void;
   theme?: ThemeConfig;
+  questionText?: string;
+  yesLabel?: string;
+  noLabel?: string;
+  declineLabel?: string;
+  showButterflies?: boolean;
+  /** Romantic YES grows on every NO. Gentle occasions (apology) keep buttons equal. */
+  playfulGrowth?: boolean;
 }
 
-export default function QuestionScene({ name, onYes, onDecline, theme }: QuestionSceneProps) {
+export default function QuestionScene({ name, onYes, onDecline, theme, questionText, yesLabel, noLabel, declineLabel, showButterflies = true, playfulGrowth = true }: QuestionSceneProps) {
   const reduceMotion = useReducedMotion();
   const [noCount, setNoCount] = useState(0);
 
-  const yesScale = reduceMotion ? 1 : 1 + Math.min(noCount, 10) * 0.3;
-  const yesSpace = 64 + Math.min(noCount, 10) * 24;
+  const yesScale = reduceMotion || !playfulGrowth ? 1 : 1 + Math.min(noCount, 10) * 0.3;
+  const yesSpace = playfulGrowth ? 64 + Math.min(noCount, 10) * 24 : 64;
   const noScale = Math.max(0.62, 1 - noCount * 0.045);
   const plea = noCount > 0 ? PLEAS[Math.min(noCount - 1, PLEAS.length - 1)] : null;
   const showHonestExit = noCount >= 4;
@@ -51,6 +58,7 @@ export default function QuestionScene({ name, onYes, onDecline, theme }: Questio
       />
 
       {/* ——— the two golden butterflies, flying in from opposite sides ——— */}
+      {showButterflies ? (
       <div className="pointer-events-none absolute inset-x-0 top-0 h-44" aria-hidden="true">
         <motion.div
           className="absolute left-[3%] top-[18%]"
@@ -105,8 +113,9 @@ export default function QuestionScene({ name, onYes, onDecline, theme }: Questio
           </div>
         </motion.div>
       </div>
+      ) : null}
 
-      <div className="relative z-10 flex w-full max-w-2xl flex-col items-center pt-24 sm:pt-28">
+      <div className={`relative z-10 flex w-full max-w-2xl flex-col items-center ${showButterflies ? 'pt-24 sm:pt-28' : 'pt-6'}`}>
         <motion.p
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
@@ -123,7 +132,7 @@ export default function QuestionScene({ name, onYes, onDecline, theme }: Questio
           className="font-display text-[2rem] leading-[1.15] sm:text-5xl md:text-6xl"
         >
           <span className="text-gold-gradient gold-glow-text font-bold uppercase tracking-wide">
-            Will you be my girlfriend?
+            {questionText ?? 'Will you be my girlfriend?'}
           </span>
         </motion.h2>
 
@@ -182,9 +191,9 @@ export default function QuestionScene({ name, onYes, onDecline, theme }: Questio
               animate={{ scale: yesScale }}
               transition={{ type: 'spring', stiffness: 240, damping: 17 }}
               className="btn-theme gold-ring-focus relative z-30 inline-flex min-h-[56px] items-center justify-center gap-2 whitespace-nowrap rounded-full px-10 py-4 text-xl font-bold shadow-gold"
-              aria-label={`Yes, ${name} would love to be your girlfriend`}
+              aria-label={yesLabel ?? `Yes, ${name} would love to be your girlfriend`}
             >
-              YES
+              {yesLabel ?? 'YES'}
               <Heart className="h-6 w-6" style={{ fill: 'rgb(var(--color-btn-text))' }} aria-hidden="true" />
             </motion.button>
           </motion.div>
@@ -196,9 +205,9 @@ export default function QuestionScene({ name, onYes, onDecline, theme }: Questio
             animate={{ scale: noScale, opacity: Math.max(0.55, 1 - noCount * 0.04) }}
             transition={{ type: 'spring', stiffness: 260, damping: 20 }}
             className="gold-ring-focus relative z-10 mt-3 inline-flex min-h-[52px] items-center justify-center rounded-full border border-gold/45 bg-coal/70 px-8 py-3 text-base font-semibold text-ivory backdrop-blur transition-colors hover:border-gold/80 hover:bg-gold/10"
-            aria-label="No"
+            aria-label={noLabel ?? 'No'}
           >
-            NO
+            {noLabel ?? 'NO'}
           </motion.button>
 
           {/* After a few playful taps, an honest, gentle way to decline. */}
@@ -214,7 +223,7 @@ export default function QuestionScene({ name, onYes, onDecline, theme }: Questio
                 className="gold-ring-focus mt-6 inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm text-muted underline-offset-4 transition-colors hover:text-ivory hover:underline"
               >
                 <HeartCrack className="h-4 w-4" aria-hidden="true" />
-                I’d rather not — and that’s okay
+                {declineLabel ?? 'I’d rather not — and that’s okay'}
               </motion.button>
             ) : null}
           </AnimatePresence>
@@ -225,7 +234,7 @@ export default function QuestionScene({ name, onYes, onDecline, theme }: Questio
 }
 
 /** Shown only if she chooses the honest decline — gracious, never a trap. */
-export function DeclinedScene({ name, onReconsider }: { name: string; onReconsider: () => void }) {
+export function DeclinedScene({ name, onReconsider, title, message, reconsiderLabel }: { name: string; onReconsider: () => void; title?: string; message?: string; reconsiderLabel?: string }) {
   return (
     <section className="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden px-6 py-20 text-center">
       <div
@@ -239,10 +248,9 @@ export function DeclinedScene({ name, onReconsider }: { name: string; onReconsid
         className="relative z-10 flex w-full max-w-lg flex-col items-center"
       >
         <HeartCrack className="mb-6 h-10 w-10 text-gold/80" aria-hidden="true" />
-        <h2 className="font-display text-3xl italic text-ivory sm:text-4xl">Thank you for reading, {name}.</h2>
+        <h2 className="font-display text-3xl italic text-ivory sm:text-4xl">{title ?? <>Thank you for reading, {name}.</>}</h2>
         <p className="mt-5 font-letter text-[1.35rem] italic leading-relaxed text-muted">
-          No pressure, truly. Your honesty is worth more than any answer —
-          and if today isn’t the day, that’s perfectly okay.
+          {message ?? <>No pressure, truly. Your honesty is worth more than any answer — and if today isn’t the day, that’s perfectly okay.</>}
         </p>
         <p className="mt-3 text-base text-muted">
           You can close this page whenever you like. Wishing you something beautiful, always.
@@ -250,7 +258,7 @@ export function DeclinedScene({ name, onReconsider }: { name: string; onReconsid
         <div className="mt-9">
           <GoldButton variant="outline" onClick={onReconsider}>
             <Heart className="h-5 w-5 fill-gold text-gold" aria-hidden="true" />
-            Reconsider?
+            {reconsiderLabel ?? 'Reconsider?'}
           </GoldButton>
         </div>
       </motion.div>

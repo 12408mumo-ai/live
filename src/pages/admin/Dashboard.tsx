@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
+  Cake,
   CalendarDays,
   Check,
   Clock,
@@ -10,14 +11,21 @@ import {
   Eye,
   Heart,
   HeartCrack,
+  Gift,
+  Handshake,
   Loader2,
   Mail,
   MailOpen,
+  MessageCircle,
   Pencil,
   PlusCircle,
   RefreshCw,
   Search,
+  Snowflake,
+  Sparkles,
+  Ticket,
   Trash2,
+  Trophy,
   X,
 } from 'lucide-react';
 import { deleteProposal, listProposals } from '../../lib/proposalService';
@@ -26,13 +34,68 @@ import { proposalLinkPath, proposalUrl } from '../../lib/linkPayload';
 import { copyText } from '../../lib/clipboard';
 import { formatDate, formatDateTime } from '../../components/ui';
 import type { Proposal } from '../../lib/types';
+import {
+  DASHBOARD_FILTERS,
+  getOccasionTemplate,
+  templateMatchesFilter,
+  type OccasionCategoryId,
+} from '../../lib/occasions';
+
+const CATEGORY_ICONS: Record<OccasionCategoryId, typeof Heart> = {
+  romantic: Heart,
+  birthday: Cake,
+  holidays: Snowflake,
+  date: CalendarDays,
+  congratulations: Trophy,
+  events: Ticket,
+  appreciation: Handshake,
+  apology: MessageCircle,
+  'just-because': Gift,
+  custom: Sparkles,
+};
+
+const CATEGORY_ACCENTS: Record<OccasionCategoryId, string> = {
+  romantic: '#E11D48',
+  birthday: '#F2A7BB',
+  holidays: '#7DD3FC',
+  date: '#F5DE9A',
+  congratulations: '#34D399',
+  events: '#A78BFA',
+  appreciation: '#FDBA74',
+  apology: '#FDA4AF',
+  'just-because': '#F9A8D4',
+  custom: '#D4AF37',
+};
+
+function responseLabel(proposal: Proposal): string {
+  const template = getOccasionTemplate(proposal.occasion);
+  if (template.variant === 'invitation') return 'Accepted';
+  if (template.category === 'apology') return 'Forgave';
+  if (template.category === 'romantic') return 'Said yes';
+  return 'Responded YES';
+}
+
+function OccasionBadge({ proposal }: { proposal: Proposal }) {
+  const template = getOccasionTemplate(proposal.occasion);
+  const Icon = CATEGORY_ICONS[template.category];
+  const accent = CATEGORY_ACCENTS[template.category];
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold"
+      style={{ borderColor: `${accent}66`, color: accent, backgroundColor: `${accent}14` }}
+    >
+      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+      {template.label}
+    </span>
+  );
+}
 
 function StatusBadge({ proposal }: { proposal: Proposal }) {
   if (proposal.response === 'yes') {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/60 bg-gold/15 px-3 py-1 text-xs font-semibold text-gold-light">
         <Heart className="h-3.5 w-3.5 fill-gold text-gold" aria-hidden="true" />
-        Said yes
+        {responseLabel(proposal)}
       </span>
     );
   }
@@ -65,6 +128,8 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [occasionFilter, setOccasionFilter] = useState('all');
+  const [dateFilter, setDateFilter] = useState('all');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Proposal | null>(null);
@@ -101,11 +166,15 @@ export default function Dashboard() {
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return proposals;
-    return proposals.filter(
-      (p) => p.recipient_name.toLowerCase().includes(q) || p.unique_slug.toLowerCase().includes(q),
-    );
-  }, [proposals, search]);
+    const days = dateFilter === 'all' ? null : Number(dateFilter);
+    const since = days ? Date.now() - days * 24 * 3600 * 1000 : null;
+    return proposals.filter((p) => {
+      if (!templateMatchesFilter(getOccasionTemplate(p.occasion), occasionFilter)) return false;
+      if (since && new Date(p.created_at).getTime() < since) return false;
+      if (!q) return true;
+      return p.recipient_name.toLowerCase().includes(q) || p.unique_slug.toLowerCase().includes(q);
+    });
+  }, [proposals, search, occasionFilter, dateFilter]);
 
   const handleCopy = async (proposal: Proposal) => {
     const ok = await copyText(proposalUrl(proposal));
@@ -124,7 +193,7 @@ export default function Dashboard() {
     try {
       await deleteProposal(deleteTarget.id);
       setProposals((current) => current.filter((p) => p.id !== deleteTarget.id));
-      setToast(`Proposal for ${deleteTarget.recipient_name} deleted.`);
+      setToast(`Experience for ${deleteTarget.recipient_name} deleted.`);
       setDeleteTarget(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not delete that proposal.');
@@ -134,9 +203,9 @@ export default function Dashboard() {
   };
 
   const statCards = [
-    { label: 'Proposals created', value: stats.total, icon: Mail },
+    { label: 'Experiences created', value: stats.total, icon: Mail },
     { label: 'Opened by her', value: stats.opened, icon: MailOpen },
-    { label: 'She said YES', value: stats.yes, icon: Heart },
+    { label: 'She said YES / accepted', value: stats.yes, icon: Heart },
     { label: 'YES rate (of opened)', value: `${stats.rate}%`, icon: Clock },
   ];
 
@@ -146,7 +215,7 @@ export default function Dashboard() {
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.3em] text-gold/80">Dashboard</p>
           <h1 className="mt-2 font-display text-3xl text-ivory sm:text-4xl">
-            Your <span className="text-gold-gradient italic">proposals</span>
+            All <span className="text-gold-gradient italic">Experiences</span>
           </h1>
         </div>
         <div className="flex items-center gap-2">
@@ -161,7 +230,7 @@ export default function Dashboard() {
           <Link to="/admin/proposals/create" className="gold-ring-focus rounded-full">
             <span className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gradient-to-r from-gold-deep via-gold to-gold-light px-5 py-2 text-sm font-bold text-ink shadow-goldsm transition hover:brightness-110">
               <PlusCircle className="h-4 w-4" aria-hidden="true" />
-              New proposal
+              New experience
             </span>
           </Link>
         </div>
@@ -180,8 +249,9 @@ export default function Dashboard() {
         ))}
       </div>
 
-      {/* search */}
-      <div className="relative mt-8 max-w-md">
+      {/* filters */}
+      <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="relative sm:max-w-xs sm:flex-1">
         <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
         <input
           type="search"
@@ -191,6 +261,30 @@ export default function Dashboard() {
           aria-label="Search proposals"
           className="gold-ring-focus w-full rounded-full border border-gold/20 bg-coal py-3 pl-11 pr-4 text-base text-ivory placeholder:text-muted/60 focus:border-gold/60"
         />
+        </div>
+        <label className="sr-only" htmlFor="occasion-filter">Filter by occasion</label>
+        <select
+          id="occasion-filter"
+          value={occasionFilter}
+          onChange={(e) => setOccasionFilter(e.target.value)}
+          className="gold-ring-focus min-h-[48px] rounded-full border border-gold/25 bg-coal px-4 py-2.5 text-sm font-medium text-ivory"
+        >
+          {DASHBOARD_FILTERS.map((filter) => (
+            <option key={filter.id} value={filter.id}>{filter.label}</option>
+          ))}
+        </select>
+        <label className="sr-only" htmlFor="date-filter">Filter by creation date</label>
+        <select
+          id="date-filter"
+          value={dateFilter}
+          onChange={(e) => setDateFilter(e.target.value)}
+          className="gold-ring-focus min-h-[48px] rounded-full border border-gold/25 bg-coal px-4 py-2.5 text-sm font-medium text-ivory"
+        >
+          <option value="all">All dates</option>
+          <option value="1">Created today</option>
+          <option value="7">Last 7 days</option>
+          <option value="30">Last 30 days</option>
+        </select>
       </div>
 
       {error ? (
@@ -211,7 +305,7 @@ export default function Dashboard() {
           <div className="rounded-[1.75rem] border border-dashed border-gold/30 bg-coal/60 px-6 py-16 text-center">
             <Heart className="mx-auto mb-4 h-9 w-9 text-gold/70" aria-hidden="true" />
             <h2 className="font-display text-2xl italic text-ivory">
-              {proposals.length === 0 ? 'No proposals yet — let’s fix that.' : 'Nothing matches that search.'}
+              {proposals.length === 0 ? 'No experiences yet — let’s fix that.' : 'Nothing matches that search.'}
             </h2>
             <p className="mx-auto mt-2 max-w-sm text-sm text-muted">
               {proposals.length === 0
@@ -222,7 +316,7 @@ export default function Dashboard() {
               <Link to="/admin/proposals/create" className="gold-ring-focus mt-6 inline-block rounded-full">
                 <span className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-gradient-to-r from-gold-deep via-gold to-gold-light px-6 py-2.5 font-bold text-ink">
                   <PlusCircle className="h-5 w-5" aria-hidden="true" />
-                  Create your first proposal
+                  Create your first experience
                 </span>
               </Link>
             ) : null}
@@ -244,6 +338,7 @@ export default function Dashboard() {
                     <div className="min-w-0 flex-1 basis-56">
                       <div className="flex flex-wrap items-center gap-2.5">
                         <h3 className="font-display text-2xl text-ivory">{proposal.recipient_name}</h3>
+                        <OccasionBadge proposal={proposal} />
                         <StatusBadge proposal={proposal} />
                       </div>
                       <p className="mt-1.5 truncate text-sm text-gold-light/90" title={proposalUrl(proposal)}>
@@ -271,7 +366,7 @@ export default function Dashboard() {
                         type="button"
                         onClick={() => void handleCopy(proposal)}
                         className="gold-ring-focus inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gradient-to-r from-gold-deep via-gold to-gold-light px-4 py-2 text-sm font-bold text-ink transition hover:brightness-110"
-                        aria-label={`Copy proposal link for ${proposal.recipient_name}`}
+                        aria-label={`Copy experience link for ${proposal.recipient_name}`}
                       >
                         {copiedId === proposal.id ? (
                           <Check className="h-4 w-4" aria-hidden="true" />
@@ -285,7 +380,7 @@ export default function Dashboard() {
                         target="_blank"
                         rel="noreferrer"
                         className="gold-ring-focus inline-flex min-h-[44px] items-center gap-2 rounded-full border border-gold/40 px-4 py-2 text-sm font-medium text-gold-light transition-colors hover:bg-gold/10"
-                        aria-label={`Preview proposal for ${proposal.recipient_name} in a new tab`}
+                        aria-label={`Preview experience for ${proposal.recipient_name} in a new tab`}
                       >
                         <Eye className="h-4 w-4" aria-hidden="true" />
                         Preview
@@ -293,7 +388,7 @@ export default function Dashboard() {
                       <Link
                         to={`/admin/proposals/edit/${proposal.id}`}
                         className="gold-ring-focus inline-flex min-h-[44px] items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm font-medium text-ivory transition-colors hover:border-gold/40 hover:text-gold-light"
-                        aria-label={`Edit proposal for ${proposal.recipient_name}`}
+                        aria-label={`Edit experience for ${proposal.recipient_name}`}
                       >
                         <Pencil className="h-4 w-4" aria-hidden="true" />
                         Edit
@@ -302,7 +397,7 @@ export default function Dashboard() {
                         type="button"
                         onClick={() => setDeleteTarget(proposal)}
                         className="gold-ring-focus inline-flex min-h-[44px] items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm font-medium text-red-200/90 transition-colors hover:border-red-400/50 hover:bg-red-950/30"
-                        aria-label={`Delete proposal for ${proposal.recipient_name}`}
+                        aria-label={`Delete experience for ${proposal.recipient_name}`}
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                         Delete
@@ -339,7 +434,7 @@ export default function Dashboard() {
             >
               <div className="flex items-start justify-between gap-4">
                 <h2 id="delete-title" className="font-display text-2xl text-ivory">
-                  Delete {deleteTarget.recipient_name}’s proposal?
+                  Delete {deleteTarget.recipient_name}’s experience?
                 </h2>
                 <button
                   type="button"

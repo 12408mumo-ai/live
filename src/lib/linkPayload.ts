@@ -1,6 +1,12 @@
 import type { PublicProposal } from './types';
 import { proposalPath } from './poem';
 import { PRESETS, normalizeTheme, type ThemeConfig } from './theme';
+import {
+  getOccasionTemplate,
+  normalizeOccasionId,
+  type ExperienceContent,
+  type OccasionDetails,
+} from './occasions';
 
 /**
  * Proposal links — simple by default, self-contained when it matters.
@@ -31,6 +37,14 @@ interface PayloadBody {
   s: string; // slug
   /** Preset theme id, a compact custom-theme object, or absent (legacy → Black & Gold). */
   t?: string | Record<string, string>;
+  /** Occasion template id (absent on pre-occasion links → romantic proposal). */
+  o?: string;
+  /** Occasion-specific details. */
+  det?: OccasionDetails;
+  /** Editable experience texts. */
+  c?: ExperienceContent;
+  /** Animation/decor variant. */
+  a?: string;
 }
 
 const THEME_FIELD_KEYS: Record<string, keyof ThemeConfig> = {
@@ -97,6 +111,12 @@ export function encodeProposalPayload(proposal: PublicProposal): string {
     s: proposal.unique_slug,
   };
   if (proposal.theme) body.t = encodeTheme(normalizeTheme(proposal.theme));
+  if (proposal.occasion) body.o = normalizeOccasionId(proposal.occasion);
+  if (proposal.occasionDetails && Object.keys(proposal.occasionDetails).length > 0) {
+    body.det = proposal.occasionDetails;
+  }
+  if (proposal.content && Object.keys(proposal.content).length > 0) body.c = proposal.content;
+  if (proposal.animation) body.a = proposal.animation;
   return encodeBase64Url(JSON.stringify(body));
 }
 
@@ -121,6 +141,14 @@ export function decodeProposalPayload(value: string): PublicProposal | null {
       unique_slug: parsed.s,
       // Older links carry no theme → normalizeTheme falls back to Black & Gold.
       theme: decodeTheme(parsed.t),
+      // Older links carry no occasion → the classic romantic proposal.
+      occasion: normalizeOccasionId(parsed.o),
+      occasionDetails: parsed.det && typeof parsed.det === 'object' ? parsed.det : {},
+      content: parsed.c && typeof parsed.c === 'object' ? parsed.c : {},
+      animation:
+        typeof parsed.a === 'string' && parsed.a.trim()
+          ? parsed.a
+          : getOccasionTemplate(parsed.o).celebrationDecor,
     };
   } catch {
     return null;

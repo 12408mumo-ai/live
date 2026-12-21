@@ -42,11 +42,11 @@ export default function AdminLayout() {
           <nav className="ml-auto flex items-center gap-1.5 sm:gap-2" aria-label="Dashboard">
             <NavLink to="/admin/proposals" end className={navClass}>
               <LayoutList className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Proposals</span>
+              <span className="hidden sm:inline">All Experiences</span><span className="sm:hidden">Experiences</span>
             </NavLink>
             <NavLink to="/admin/proposals/create" className={navClass}>
               <PlusCircle className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">New proposal</span><span className="sm:hidden">New</span>
+              <span className="hidden sm:inline">Create Experience</span><span className="sm:hidden">New</span>
             </NavLink>
           </nav>
         </div>

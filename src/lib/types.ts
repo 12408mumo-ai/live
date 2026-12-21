@@ -1,4 +1,5 @@
 import type { ThemeConfig } from './theme';
+import type { ExperienceContent, OccasionDetails } from './occasions';
 
 export type ProposalResponse = 'yes' | 'no';
 
@@ -9,6 +10,14 @@ export interface Proposal {
   personalized_poem: string;
   /** This proposal's own theme (normalized on read; Black & Gold for legacy records). */
   theme: ThemeConfig;
+  /** Occasion template id (normalized on read; romantic proposal for legacy records). */
+  occasion: string;
+  /** Occasion-specific details (date, location, achievement, ...). */
+  occasionDetails: OccasionDetails;
+  /** Editable experience texts generated from the occasion template. */
+  content: ExperienceContent;
+  /** Animation/decor variant derived from the occasion. */
+  animation: string;
   unique_slug: string;
   created_at: string;
   updated_at: string;
@@ -29,6 +38,11 @@ export interface PublicProposal {
    * theme render in Black & Gold.
    */
   theme?: ThemeConfig;
+  /** Occasion template id. Absent on pre-occasion links → romantic proposal. */
+  occasion?: string;
+  occasionDetails?: OccasionDetails;
+  content?: ExperienceContent;
+  animation?: string;
 }
 
 export interface ProposalInput {
@@ -36,4 +50,8 @@ export interface ProposalInput {
   custom_message?: string | null;
   personalized_poem: string;
   theme?: ThemeConfig;
+  occasion?: string;
+  occasionDetails?: OccasionDetails;
+  content?: ExperienceContent;
+  animation?: string;
 }

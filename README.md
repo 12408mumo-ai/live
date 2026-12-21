@@ -1,4 +1,4 @@
-# Golden Proposal — a personalized romantic proposal app
+# Golden Proposal — personalized experiences for every occasion
 
 A black-and-gold, mobile-first web app for asking someone to be your girlfriend — beautifully.
 
@@ -11,6 +11,23 @@ You enter her name in a private dashboard, shape a personalized poem around it, 
 5. **The celebration** — “YAAAAAY!”, falling petals, blooming flowers, rising hearts, and dancing butterflies when she says YES. The letter then closes itself after 30 seconds, settling on a graceful closing screen (with a *Relive the celebration* button).
 
 Soft romantic music starts after her first tap (browser autoplay rules), with a mute toggle she controls. Reduced-motion preferences are respected throughout.
+
+## Occasions — one generator, 38 experiences
+
+The creator form opens with **Choose Your Occasion**: visual category cards (Romantic, Birthday, Holidays, Date Invitations, Congratulations, Events & Invitations, Appreciation, Apology, Just Because, Custom) and subtype chips. Only the fields that occasion needs appear — birthday date for birthdays; date/time/location/activity for a dinner invitation; event name/date/time/venue/description for a wedding or party; achievement for congratulations.
+
+The occasion shapes the **whole recipient experience**, not just a heading:
+
+| Variant | Experiences | Recipient flow |
+| --- | --- | --- |
+| `question` | Romantic proposals & confessions | Letter → two butterflies reveal the question → playful YES-grows interaction → celebration |
+| `cake` | Birthday wishes & surprises | Letter → layered cake with flickering candles → tap to blow them out → balloons & confetti |
+| `invitation` | Date invitations, events, RSVPs | Letter with an occasion-details card (date, time, venue) → Accept / Decline → celebration |
+| `celebrate` | Congratulations, anniversaries, holidays | Letter → a “Celebrate!” moment → confetti/balloons celebration |
+| `gift` | Romantic surprises, Just Because | Letter → an animated gift box that bursts open → hearts celebration |
+| `response` | Apology & appreciation | Sincere letter → gentle, non-pressuring reply → warm closing |
+
+Decorations follow the occasion (balloons, snow, confetti, stars, hearts, petals, flowers) and adapt to the chosen theme; background music follows the occasion mood (romantic, joyful, festive, calm, elegant) and still starts only after a tap. Every generated text — intro, letter title, poem, question, button labels, ending — is editable before the link is created, and untouched texts stay in sync when you change the name or details. Any occasion works with any theme preset or custom colors. Existing proposals and links without occasion data still render as the classic romantic proposal.
 
 ## Web storage only — no database, no server storage
 
@@ -65,7 +82,7 @@ Each proposal stores its own theme in web storage, and the theme also **travels 
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # poem / slug / link-payload / data-layer unit tests
+npm test           # occasions / poem / slug / link-payload / data-layer unit tests
 npm run build      # production build (type-checks first)
 ```
 
@@ -102,7 +119,7 @@ src/
 
 ## Testing checklist (manual, ~2 minutes)
 
-1. `npm test` — 37 unit tests cover poem personalization, slug uniqueness/format, simple generated links, long-link payload encoding (including resolving on a device with empty storage), every preset theme, custom-color retention, per-proposal theme isolation, legacy links defaulting to Black & Gold, and the full create → open → answer → edit → delete lifecycle.
+1. `npm test` — 49 unit tests cover all 38 occasion templates (placeholder-free, name-woven content; correct scene variant, decor and fields per occasion), dashboard filter grouping, poem personalization, slug uniqueness/format, simple generated links, long-link payload encoding including occasion data (and resolving on a device with empty storage), legacy payloads/records defaulting to the romantic proposal, every preset theme, custom-color retention, per-proposal theme isolation, legacy links defaulting to Black & Gold, and the full create → open → answer → edit → delete lifecycle.
 2. Open `/proposal/demo-amara?preview=1` on your phone: scenes advance, butterflies fly in, NO grows YES, honest decline works, YES celebrates; music toggle works after *Open My Letter*.
 3. Sign in at `/admin`, create proposals for two different names, copy both short links and confirm each opens the correct name/poem in this browser. Then copy an **any-phone link** and open it in a private/incognito window — the correct name, poem and theme must appear even though your browser storage doesn’t exist there.
 4. In the dashboard, pick a preset and a custom color, save, then open the copied link in an incognito window — the theme must match exactly. Tap YES and watch the 30-second closing countdown.

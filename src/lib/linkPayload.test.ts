@@ -21,7 +21,14 @@ describe('link payload (self-contained golden links)', () => {
   it('round-trips a proposal through encode → decode, unicode intact', () => {
     const encoded = encodeProposalPayload(AMARA);
     expect(encoded).toMatch(/^[A-Za-z0-9_-]+$/); // base64url, URL-safe
-    expect(decodeProposalPayload(`#d=${encoded}`)).toEqual({ ...AMARA, theme: DEFAULT_THEME });
+    expect(decodeProposalPayload(`#d=${encoded}`)).toEqual({
+      ...AMARA,
+      theme: DEFAULT_THEME,
+      occasion: 'romantic-girlfriend',
+      occasionDetails: {},
+      content: {},
+      animation: 'petals',
+    });
   });
 
   it('rejects tampered, truncated or empty payloads', () => {
@@ -50,7 +57,8 @@ describe('link payload (self-contained golden links)', () => {
     // which is what makes it open correctly on her phone.
     const decoded = decodeProposalPayload(`#d=${encodeProposalPayload(AMARA)}`);
     const resolved = await fetchPublicProposal('amara-x7k2p9q4', decoded);
-    expect(resolved).toEqual({ ...AMARA, theme: DEFAULT_THEME });
+    expect(resolved?.occasion).toBe('romantic-girlfriend');
+    expect(resolved?.theme).toEqual(DEFAULT_THEME);
   });
 
   it('ignores a payload whose slug does not match the URL slug', async () => {
@@ -86,5 +94,28 @@ describe('theme in payload', () => {
     // AMARA carries no theme, so its encoded form is exactly a legacy link.
     const decoded = decodeProposalPayload(`#d=${encodeProposalPayload(AMARA)}`);
     expect(decoded?.theme).toEqual(DEFAULT_THEME);
+  });
+});
+
+describe('occasion in payload', () => {
+  it('preserves occasion, details, content and animation', () => {
+    const themed: PublicProposal = {
+      ...AMARA,
+      occasion: 'birthday-wishes',
+      occasionDetails: { date: 'March 21' },
+      content: { closingTitle: 'Happy Birthday, Vivian!', introMessage: 'A surprise awaits.' },
+      animation: 'balloons',
+    };
+    const decoded = decodeProposalPayload(`#d=${encodeProposalPayload(themed)}`);
+    expect(decoded?.occasion).toBe('birthday-wishes');
+    expect(decoded?.occasionDetails).toEqual({ date: 'March 21' });
+    expect(decoded?.content?.closingTitle).toBe('Happy Birthday, Vivian!');
+    expect(decoded?.animation).toBe('balloons');
+  });
+
+  it('legacy payloads without occasion resolve to the romantic proposal', () => {
+    const decoded = decodeProposalPayload(`#d=${encodeProposalPayload(AMARA)}`);
+    expect(decoded?.occasion).toBe('romantic-girlfriend');
+    expect(decoded?.animation).toBe('petals');
   });
 });

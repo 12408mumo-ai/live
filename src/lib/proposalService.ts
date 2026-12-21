@@ -1,5 +1,11 @@
 import { generateSlug, generatePoem, tidyName } from './poem';
 import { normalizeTheme } from './theme';
+import {
+  getOccasionTemplate,
+  normalizeOccasionId,
+  type ExperienceContent,
+  type OccasionDetails,
+} from './occasions';
 import type { Proposal, ProposalInput, ProposalResponse, PublicProposal } from './types';
 
 /**
@@ -38,6 +44,10 @@ function seedLocal(): Proposal[] {
       custom_message: 'For the one whose smile makes ordinary days feel golden.',
       personalized_poem: generatePoem('Amara', 0),
       theme: normalizeTheme(undefined),
+      occasion: 'romantic-girlfriend',
+      occasionDetails: {},
+      content: {},
+      animation: 'petals',
       unique_slug: 'amara-golden1',
       created_at: twoDaysAgo,
       updated_at: twoDaysAgo,
@@ -51,6 +61,10 @@ function seedLocal(): Proposal[] {
       custom_message: null,
       personalized_poem: generatePoem('Zuri', 1),
       theme: normalizeTheme('blush-pink'),
+      occasion: 'birthday-wishes',
+      occasionDetails: {},
+      content: {},
+      animation: 'balloons',
       unique_slug: 'zuri-golden2',
       created_at: yesterday,
       updated_at: yesterday,
@@ -94,12 +108,35 @@ function toPublic(p: Proposal): PublicProposal {
     unique_slug: p.unique_slug,
     // Legacy stored proposals may lack a theme → Black & Gold.
     theme: normalizeTheme(p.theme),
+    ...normalizeOccasionFields(p),
   };
 }
 
 /** Normalize themes on records read from storage (older saves have none). */
 function withNormalizedTheme(p: Proposal): Proposal {
   return { ...p, theme: normalizeTheme(p.theme) };
+}
+
+/** Normalize occasion fields; legacy records (pre-occasions) become the classic proposal. */
+function normalizeOccasionFields(input: {
+  occasion?: string;
+  occasionDetails?: OccasionDetails;
+  content?: ExperienceContent;
+  animation?: string;
+}): { occasion: string; occasionDetails: OccasionDetails; content: ExperienceContent; animation: string } {
+  const occasion = normalizeOccasionId(input.occasion);
+  const template = getOccasionTemplate(occasion);
+  return {
+    occasion,
+    occasionDetails: input.occasionDetails && typeof input.occasionDetails === 'object' ? input.occasionDetails : {},
+    content: input.content && typeof input.content === 'object' ? input.content : {},
+    animation:
+      input.animation && input.animation.trim() ? input.animation : template.celebrationDecor,
+  };
+}
+
+function withOccasion(p: Proposal): Proposal {
+  return { ...p, ...normalizeOccasionFields(p) };
 }
 
 /* ------------------------------------------ recipient device bookkeeping */
@@ -148,7 +185,9 @@ export async function fetchPublicProposal(
   slug: string,
   payload?: PublicProposal | null,
 ): Promise<PublicProposal | null> {
-  if (payload && payload.unique_slug === slug) return { ...payload, theme: normalizeTheme(payload.theme) };
+  if (payload && payload.unique_slug === slug) {
+    return { ...payload, theme: normalizeTheme(payload.theme), ...normalizeOccasionFields(payload) };
+  }
   const found = localBySlug(slug);
   return found ? toPublic(found) : null;
 }
@@ -178,7 +217,7 @@ export async function recordProposalResponse(slug: string, response: ProposalRes
 export async function listProposals(): Promise<Proposal[]> {
   return readLocal()
     .map((raw) => {
-      const p = withNormalizedTheme(raw);
+      const p = withOccasion(withNormalizedTheme(raw));
       const record = readRecipientRecord(p.unique_slug);
       return {
         ...p,
@@ -206,6 +245,7 @@ export async function createProposal(input: ProposalInput): Promise<Proposal> {
     custom_message: input.custom_message?.trim() ? input.custom_message.trim() : null,
     personalized_poem: input.personalized_poem.trim(),
     theme: normalizeTheme(input.theme),
+    ...normalizeOccasionFields(input),
     unique_slug: generateSlug(recipient_name, (s) => taken.has(s)),
     created_at: stamp,
     updated_at: stamp,
@@ -223,6 +263,7 @@ export async function updateProposal(id: string, input: ProposalInput): Promise<
     custom_message: input.custom_message?.trim() ? input.custom_message.trim() : null,
     personalized_poem: input.personalized_poem.trim(),
     theme: normalizeTheme(input.theme),
+    ...normalizeOccasionFields(input),
     updated_at: nowIso(),
   };
   const all = readLocal();
