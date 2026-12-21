@@ -5,6 +5,7 @@ import {
   proposalLinkPath,
 } from './linkPayload';
 import { generatePoem } from './poem';
+import { DEFAULT_THEME, normalizeTheme } from './theme';
 import { fetchPublicProposal } from './proposalService';
 import type { PublicProposal } from './types';
 
@@ -19,7 +20,7 @@ describe('link payload (self-contained golden links)', () => {
   it('round-trips a proposal through encode → decode, unicode intact', () => {
     const encoded = encodeProposalPayload(AMARA);
     expect(encoded).toMatch(/^[A-Za-z0-9_-]+$/); // base64url, URL-safe
-    expect(decodeProposalPayload(`#d=${encoded}`)).toEqual(AMARA);
+    expect(decodeProposalPayload(`#d=${encoded}`)).toEqual({ ...AMARA, theme: DEFAULT_THEME });
   });
 
   it('rejects tampered, truncated or empty payloads', () => {
@@ -40,12 +41,41 @@ describe('link payload (self-contained golden links)', () => {
     // which is what makes it open correctly on her phone.
     const decoded = decodeProposalPayload(`#d=${encodeProposalPayload(AMARA)}`);
     const resolved = await fetchPublicProposal('amara-x7k2p9q4', decoded);
-    expect(resolved).toEqual(AMARA);
+    expect(resolved).toEqual({ ...AMARA, theme: DEFAULT_THEME });
   });
 
   it('ignores a payload whose slug does not match the URL slug', async () => {
     const decoded = decodeProposalPayload(`#d=${encodeProposalPayload(AMARA)}`);
     const resolved = await fetchPublicProposal('someone-else-a1b2c3', decoded);
     expect(resolved).toBeNull();
+  });
+});
+
+describe('theme in payload', () => {
+  it('preserves a preset theme through the link', () => {
+    const themed: PublicProposal = { ...AMARA, theme: normalizeTheme('blush-pink') };
+    const decoded = decodeProposalPayload(`#d=${encodeProposalPayload(themed)}`);
+    expect(decoded?.theme?.id).toBe('blush-pink');
+    expect(decoded?.theme?.accent).toBe('#f2a7bb');
+    expect(decoded?.theme?.flower).toBe('#f48fb1');
+  });
+
+  it('preserves custom colors through the link', () => {
+    const custom = normalizeTheme({
+      id: 'custom', background: '#0d1b2a', accent: '#e0aaff', accentSecondary: '#f3d5ff',
+      text: '#ffffff', buttonBg: '#7b2cbf', buttonText: '#ffffff',
+      butterfly: '#c77dff', flower: '#ffafcc', particle: '#bdb2ff',
+    });
+    const decoded = decodeProposalPayload(`#d=${encodeProposalPayload({ ...AMARA, theme: custom })}`);
+    expect(decoded?.theme?.id).toBe('custom');
+    expect(decoded?.theme?.background).toBe('#0d1b2a');
+    expect(decoded?.theme?.buttonBg).toBe('#7b2cbf');
+    expect(decoded?.theme?.particle).toBe('#bdb2ff');
+  });
+
+  it('older links without theme info decode to Black & Gold', () => {
+    // AMARA carries no theme, so its encoded form is exactly a legacy link.
+    const decoded = decodeProposalPayload(`#d=${encodeProposalPayload(AMARA)}`);
+    expect(decoded?.theme).toEqual(DEFAULT_THEME);
   });
 });

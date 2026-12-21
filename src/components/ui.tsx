@@ -19,7 +19,7 @@ export function GoldButton({
     'gold-ring-focus inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full px-7 py-3 text-base font-semibold tracking-wide transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-50';
   const styles =
     variant === 'solid'
-      ? 'bg-gradient-to-r from-gold-deep via-gold to-gold-light text-ink shadow-gold hover:shadow-gold hover:brightness-110 active:scale-[0.98]'
+      ? 'btn-theme shadow-gold hover:shadow-gold active:scale-[0.98]'
       : variant === 'outline'
         ? 'border border-gold/60 bg-transparent text-gold-light hover:border-gold hover:bg-gold/10 active:scale-[0.98]'
         : 'text-gold-light underline-offset-4 hover:underline';

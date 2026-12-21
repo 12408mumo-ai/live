@@ -13,6 +13,7 @@ import { MusicProvider, useMusic } from '../lib/music';
 import { fetchPublicProposal, markProposalOpened, recordProposalResponse } from '../lib/proposalService';
 import { readPayloadFromLocation } from '../lib/linkPayload';
 import { generatePoem } from '../lib/poem';
+import { normalizeTheme, themeCssVars } from '../lib/theme';
 import type { PublicProposal } from '../lib/types';
 
 type Scene = 'intro' | 'letter' | 'question' | 'celebration' | 'declined';
@@ -141,11 +142,16 @@ function ProposalExperience() {
   }
 
   const proposal = state.proposal;
+  // Older links without theme info render in Black & Gold.
+  const theme = normalizeTheme(proposal.theme);
 
   return (
-    <main className="relative min-h-[100dvh] overflow-x-hidden bg-ink">
+    <main
+      className="relative min-h-[100dvh] overflow-x-hidden bg-ink text-ivory"
+      style={themeCssVars(theme)}
+    >
       <div className="pointer-events-none fixed inset-0" aria-hidden="true">
-        <Particles />
+        <Particles color={theme.particle} accentColor={theme.accent} />
       </div>
       <MusicToggle />
 
@@ -181,9 +187,10 @@ function ProposalExperience() {
                 name={proposal.recipient_name}
                 onYes={handleYes}
                 onDecline={handleDecline}
+                theme={theme}
               />
             )}
-            {scene === 'celebration' && <CelebrationScene name={proposal.recipient_name} />}
+            {scene === 'celebration' && <CelebrationScene name={proposal.recipient_name} theme={theme} />}
             {scene === 'declined' && (
               <DeclinedScene name={proposal.recipient_name} onReconsider={() => goTo('question')} />
             )}

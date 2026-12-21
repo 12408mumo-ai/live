@@ -1,4 +1,5 @@
 import { generateSlug, generatePoem, tidyName } from './poem';
+import { normalizeTheme } from './theme';
 import type { Proposal, ProposalInput, ProposalResponse, PublicProposal } from './types';
 
 /**
@@ -36,6 +37,7 @@ function seedLocal(): Proposal[] {
       recipient_name: 'Amara',
       custom_message: 'For the one whose smile makes ordinary days feel golden.',
       personalized_poem: generatePoem('Amara', 0),
+      theme: normalizeTheme(undefined),
       unique_slug: 'amara-golden1',
       created_at: twoDaysAgo,
       updated_at: twoDaysAgo,
@@ -48,6 +50,7 @@ function seedLocal(): Proposal[] {
       recipient_name: 'Zuri',
       custom_message: null,
       personalized_poem: generatePoem('Zuri', 1),
+      theme: normalizeTheme('blush-pink'),
       unique_slug: 'zuri-golden2',
       created_at: yesterday,
       updated_at: yesterday,
@@ -89,7 +92,14 @@ function toPublic(p: Proposal): PublicProposal {
     custom_message: p.custom_message,
     personalized_poem: p.personalized_poem,
     unique_slug: p.unique_slug,
+    // Legacy stored proposals may lack a theme → Black & Gold.
+    theme: normalizeTheme(p.theme),
   };
+}
+
+/** Normalize themes on records read from storage (older saves have none). */
+function withNormalizedTheme(p: Proposal): Proposal {
+  return { ...p, theme: normalizeTheme(p.theme) };
 }
 
 /* ------------------------------------------ recipient device bookkeeping */
@@ -138,7 +148,7 @@ export async function fetchPublicProposal(
   slug: string,
   payload?: PublicProposal | null,
 ): Promise<PublicProposal | null> {
-  if (payload && payload.unique_slug === slug) return payload;
+  if (payload && payload.unique_slug === slug) return { ...payload, theme: normalizeTheme(payload.theme) };
   const found = localBySlug(slug);
   return found ? toPublic(found) : null;
 }
@@ -167,7 +177,8 @@ export async function recordProposalResponse(slug: string, response: ProposalRes
 /** Dashboard list from web storage, merged with this browser's recipient stamps. */
 export async function listProposals(): Promise<Proposal[]> {
   return readLocal()
-    .map((p) => {
+    .map((raw) => {
+      const p = withNormalizedTheme(raw);
       const record = readRecipientRecord(p.unique_slug);
       return {
         ...p,
@@ -194,6 +205,7 @@ export async function createProposal(input: ProposalInput): Promise<Proposal> {
     recipient_name,
     custom_message: input.custom_message?.trim() ? input.custom_message.trim() : null,
     personalized_poem: input.personalized_poem.trim(),
+    theme: normalizeTheme(input.theme),
     unique_slug: generateSlug(recipient_name, (s) => taken.has(s)),
     created_at: stamp,
     updated_at: stamp,
@@ -210,6 +222,7 @@ export async function updateProposal(id: string, input: ProposalInput): Promise<
     recipient_name: tidyName(input.recipient_name),
     custom_message: input.custom_message?.trim() ? input.custom_message.trim() : null,
     personalized_poem: input.personalized_poem.trim(),
+    theme: normalizeTheme(input.theme),
     updated_at: nowIso(),
   };
   const all = readLocal();

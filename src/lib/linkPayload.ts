@@ -1,18 +1,20 @@
 import type { PublicProposal } from './types';
 import { proposalPath } from './poem';
+import { PRESETS, normalizeTheme, type ThemeConfig } from './theme';
 
 /**
  * Self-contained proposal links — made for web-storage-only hosting.
  *
  * There is no server database, so the letter itself travels inside the link:
- * the proposal (name, poem, personal line, slug) is encoded as base64url in
- * the URL fragment (`#d=…`). Fragments are never sent to a web server, and
- * the link opens correctly on any phone or browser — she needs no account
- * and nothing is stored anywhere except her own browser.
+ * the proposal (name, poem, personal line, slug — and its theme) is encoded
+ * as base64url in the URL fragment (`#d=…`). Fragments are never sent to a
+ * web server, and the link opens correctly on any phone or browser — she
+ * needs no account and nothing is stored anywhere except her own browser.
  *
  * Encoding is UTF-8 safe (names/poems with accents, quotes and em dashes
  * round-trip cleanly). Decoding is defensive: any tampering or truncation
  * simply yields `null` and the page falls back to local web storage.
+ * Older links encoded before themes existed decode to Black & Gold.
  */
 
 const HASH_PREFIX = 'd=';
@@ -22,6 +24,46 @@ interface PayloadBody {
   m: string | null; // custom message
   p: string; // poem
   s: string; // slug
+  /** Preset theme id, a compact custom-theme object, or absent (legacy → Black & Gold). */
+  t?: string | Record<string, string>;
+}
+
+const THEME_FIELD_KEYS: Record<string, keyof ThemeConfig> = {
+  b: 'background',
+  s: 'surface',
+  a: 'accent',
+  a2: 'accentSecondary',
+  ad: 'accentDeep',
+  ap: 'accentPale',
+  t: 'text',
+  mu: 'muted',
+  bb: 'buttonBg',
+  bt: 'buttonText',
+  bf: 'butterfly',
+  fl: 'flower',
+  pa: 'particle',
+};
+
+function encodeTheme(theme: ThemeConfig): string | Record<string, string> {
+  if (theme.id !== 'custom' && theme.id in PRESETS) return theme.id;
+  const compact: Record<string, string> = {};
+  for (const [short, field] of Object.entries(THEME_FIELD_KEYS)) {
+    compact[short] = theme[field];
+  }
+  return compact;
+}
+
+function decodeTheme(value: PayloadBody['t']): ThemeConfig {
+  if (typeof value === 'string') return normalizeTheme(value);
+  if (value && typeof value === 'object') {
+    const expanded: Partial<ThemeConfig> = { id: 'custom' };
+    for (const [short, field] of Object.entries(THEME_FIELD_KEYS)) {
+      const v = value[short];
+      if (typeof v === 'string') (expanded as Record<string, string>)[field] = v;
+    }
+    return normalizeTheme(expanded);
+  }
+  return normalizeTheme(undefined);
 }
 
 function encodeBase64Url(text: string): string {
@@ -41,7 +83,7 @@ function decodeBase64Url(value: string): string {
   return new TextDecoder().decode(bytes);
 }
 
-/** Encode just the public fields of a proposal for embedding in its link. */
+/** Encode just the public fields (including the theme) for embedding in its link. */
 export function encodeProposalPayload(proposal: PublicProposal): string {
   const body: PayloadBody = {
     n: proposal.recipient_name,
@@ -49,6 +91,7 @@ export function encodeProposalPayload(proposal: PublicProposal): string {
     p: proposal.personalized_poem,
     s: proposal.unique_slug,
   };
+  if (proposal.theme) body.t = encodeTheme(normalizeTheme(proposal.theme));
   return encodeBase64Url(JSON.stringify(body));
 }
 
@@ -71,6 +114,8 @@ export function decodeProposalPayload(value: string): PublicProposal | null {
       custom_message: typeof parsed.m === 'string' ? parsed.m : null,
       personalized_poem: parsed.p,
       unique_slug: parsed.s,
+      // Older links carry no theme → normalizeTheme falls back to Black & Gold.
+      theme: decodeTheme(parsed.t),
     };
   } catch {
     return null;

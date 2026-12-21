@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Heart, HeartCrack } from 'lucide-react';
 import Butterfly from '../components/Butterfly';
+import type { ThemeConfig } from '../lib/theme';
 import { GoldButton, Divider } from '../components/ui';
 
 const PLEAS = [
@@ -26,9 +27,10 @@ interface QuestionSceneProps {
   name: string;
   onYes: () => void;
   onDecline: () => void;
+  theme?: ThemeConfig;
 }
 
-export default function QuestionScene({ name, onYes, onDecline }: QuestionSceneProps) {
+export default function QuestionScene({ name, onYes, onDecline, theme }: QuestionSceneProps) {
   const reduceMotion = useReducedMotion();
   const [noCount, setNoCount] = useState(0);
 
@@ -60,8 +62,16 @@ export default function QuestionScene({ name, onYes, onDecline }: QuestionSceneP
           }
           transition={{ duration: reduceMotion ? 0.4 : 3.4, ease: 'easeInOut', times: [0, 0.45, 0.78, 1] }}
         >
-          <div className="animate-gentle-bob">
-            <Butterfly className="w-20 drop-shadow-[0_0_14px_rgba(212,175,55,0.45)] sm:w-24" />
+          <div
+            className="animate-gentle-bob"
+            style={{ filter: 'drop-shadow(0 0 14px rgb(var(--color-accent) / 0.45))' }}
+          >
+            <Butterfly
+              className="w-20 sm:w-24"
+              mainColor={theme?.butterfly}
+              softColor={theme?.accentSecondary}
+              deepColor={theme?.accentDeep}
+            />
           </div>
         </motion.div>
 
@@ -80,8 +90,18 @@ export default function QuestionScene({ name, onYes, onDecline }: QuestionSceneP
             times: [0, 0.45, 0.78, 1],
           }}
         >
-          <div className="animate-gentle-bob" style={{ animationDelay: '0.7s' }}>
-            <Butterfly variant="pale" className="w-16 drop-shadow-[0_0_12px_rgba(245,222,154,0.4)] sm:w-20" flipped />
+          <div
+            className="animate-gentle-bob"
+            style={{ animationDelay: '0.7s', filter: 'drop-shadow(0 0 12px rgb(var(--color-accent2) / 0.4))' }}
+          >
+            <Butterfly
+              variant="pale"
+              className="w-16 sm:w-20"
+              flipped
+              mainColor={theme?.accentSecondary}
+              softColor={theme?.accentPale}
+              deepColor={theme?.butterfly}
+            />
           </div>
         </motion.div>
       </div>
@@ -161,11 +181,11 @@ export default function QuestionScene({ name, onYes, onDecline }: QuestionSceneP
               onClick={onYes}
               animate={{ scale: yesScale }}
               transition={{ type: 'spring', stiffness: 240, damping: 17 }}
-              className="gold-ring-focus relative z-30 inline-flex min-h-[56px] items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-gold-deep via-gold to-gold-light px-10 py-4 text-xl font-bold text-ink shadow-gold hover:brightness-110"
+              className="btn-theme gold-ring-focus relative z-30 inline-flex min-h-[56px] items-center justify-center gap-2 whitespace-nowrap rounded-full px-10 py-4 text-xl font-bold shadow-gold"
               aria-label={`Yes, ${name} would love to be your girlfriend`}
             >
               YES
-              <Heart className="h-6 w-6 fill-ink" aria-hidden="true" />
+              <Heart className="h-6 w-6" style={{ fill: 'rgb(var(--color-btn-text))' }} aria-hidden="true" />
             </motion.button>
           </motion.div>
 

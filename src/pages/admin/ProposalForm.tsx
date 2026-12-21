@@ -10,13 +10,30 @@ import {
   Feather,
   Heart,
   Loader2,
+  Monitor,
+  Palette,
   RefreshCw,
+  RotateCcw,
   Save,
+  Smartphone,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
 import { createProposal, getProposalById, updateProposal } from '../../lib/proposalService';
 import { generatePoem, proposalPath, slugifyName, tidyName } from '../../lib/poem';
 import { proposalLinkPath, proposalUrl } from '../../lib/linkPayload';
+import {
+  DEFAULT_THEME,
+  PRESET_LIST,
+  PRESETS,
+  cloneTheme,
+  deriveMuted,
+  deriveSurface,
+  normalizeTheme,
+  type ThemeConfig,
+  type ThemeId,
+} from '../../lib/theme';
+import ThemePreview from '../../components/ThemePreview';
 import { copyText } from '../../lib/clipboard';
 import { Divider, GoldButton, inputClassName } from '../../components/ui';
 import type { Proposal } from '../../lib/types';
@@ -24,6 +41,48 @@ import type { Proposal } from '../../lib/types';
 const MAX_NAME = 80;
 const MAX_MESSAGE = 600;
 const MAX_POEM = 4000;
+
+const CUSTOM_THEMES_KEY = 'golden-proposal:custom-themes:v1';
+
+interface SavedTheme {
+  id: string;
+  name: string;
+  config: ThemeConfig;
+}
+
+function loadSavedThemes(): SavedTheme[] {
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_THEMES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as SavedTheme[];
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((e) => e && typeof e.id === 'string' && e.config)
+      .map((e) => ({ id: e.id, name: typeof e.name === 'string' ? e.name : 'Custom theme', config: normalizeTheme({ ...e.config, id: 'custom' }) }));
+  } catch {
+    return [];
+  }
+}
+
+function persistSavedThemes(themes: SavedTheme[]): void {
+  try {
+    window.localStorage.setItem(CUSTOM_THEMES_KEY, JSON.stringify(themes));
+  } catch {
+    /* ignore */
+  }
+}
+
+const COLOR_FIELDS: { key: keyof ThemeConfig; label: string }[] = [
+  { key: 'background', label: 'Background color' },
+  { key: 'accent', label: 'Primary accent color' },
+  { key: 'accentSecondary', label: 'Secondary accent color' },
+  { key: 'text', label: 'Main text color' },
+  { key: 'buttonBg', label: 'Button background color' },
+  { key: 'buttonText', label: 'Button text color' },
+  { key: 'butterfly', label: 'Butterfly color' },
+  { key: 'flower', label: 'Celebration flower color' },
+  { key: 'particle', label: 'Celebration particle color' },
+];
 
 export default function ProposalForm() {
   const { id } = useParams<{ id?: string }>();
@@ -43,6 +102,12 @@ export default function ProposalForm() {
   const [saved, setSaved] = useState<Proposal | null>(null);
   const [copied, setCopied] = useState(false);
 
+  // theme customization
+  const [theme, setTheme] = useState<ThemeConfig>(() => cloneTheme(DEFAULT_THEME));
+  const [previewDevice, setPreviewDevice] = useState<'mobile' | 'desktop'>('mobile');
+  const [savedThemes, setSavedThemes] = useState<SavedTheme[]>(() => loadSavedThemes());
+  const [themeNotice, setThemeNotice] = useState<string | null>(null);
+
   /* load existing proposal when editing */
   useEffect(() => {
     if (!id) return;
@@ -57,6 +122,7 @@ export default function ProposalForm() {
           setName(existing.recipient_name);
           setCustomMessage(existing.custom_message ?? '');
           setPoem(existing.personalized_poem);
+          setTheme(normalizeTheme(existing.theme));
           poemEditedRef.current = true;
         }
       } catch (err) {
@@ -98,6 +164,59 @@ export default function ProposalForm() {
     ? `${slugifyName(name.trim())}-xxxxxxxx`
     : 'her-name-xxxxxxxx';
 
+  const markThemeDirty = () => setSaved(null);
+
+  const selectPreset = (id: Exclude<ThemeId, 'custom'>) => {
+    setTheme(cloneTheme(PRESETS[id]));
+    setThemeNotice(null);
+    markThemeDirty();
+  };
+
+  const handleColorChange = (field: keyof ThemeConfig, value: string) => {
+    setTheme((prev) => {
+      const next: ThemeConfig = { ...prev, id: 'custom', [field]: value };
+      if (field === 'background') {
+        next.surface = deriveSurface(value);
+        next.muted = deriveMuted(prev.text, value);
+      }
+      if (field === 'text') next.muted = deriveMuted(value, prev.background);
+      return next;
+    });
+    setThemeNotice(null);
+    markThemeDirty();
+  };
+
+  const resetColors = () => {
+    const baseId = theme.id !== 'custom' ? theme.id : 'black-gold';
+    setTheme(cloneTheme(PRESETS[baseId as Exclude<ThemeId, 'custom'>]));
+    setThemeNotice('Colors reset to the selected preset.');
+    markThemeDirty();
+  };
+
+  const saveCustomTheme = () => {
+    const entry: SavedTheme = {
+      id: `custom-${Date.now()}`,
+      name: `My custom theme ${savedThemes.length + 1}`,
+      config: { ...normalizeTheme(theme), id: 'custom' },
+    };
+    const next = [entry, ...savedThemes];
+    setSavedThemes(next);
+    persistSavedThemes(next);
+    setThemeNotice(`“${entry.name}” saved — find it under your themes below.`);
+  };
+
+  const selectSavedTheme = (entry: SavedTheme) => {
+    setTheme(cloneTheme(entry.config));
+    setThemeNotice(null);
+    markThemeDirty();
+  };
+
+  const deleteSavedTheme = (id: string) => {
+    const next = savedThemes.filter((e) => e.id !== id);
+    setSavedThemes(next);
+    persistSavedThemes(next);
+  };
+
   const handleCopy = async (proposal: Proposal) => {
     const ok = await copyText(proposalUrl(proposal));
     if (ok) {
@@ -126,6 +245,7 @@ export default function ProposalForm() {
         recipient_name: cleanName,
         custom_message: customMessage.trim() || null,
         personalized_poem: poem.trim(),
+        theme: normalizeTheme(theme),
       };
       const result = isEdit && id
         ? await updateProposal(id, input)
@@ -360,6 +480,213 @@ export default function ProposalForm() {
           <p id="message-hint" className="mt-2 text-right text-xs text-muted/80">
             {customMessage.length}/{MAX_MESSAGE}
           </p>
+        </section>
+
+        {/* ── theme ─────────────────────────────────────────────────── */}
+        <section className="rounded-[1.75rem] border border-gold/20 bg-coal/85 p-6 sm:p-7" aria-label="Theme customization">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="flex items-center gap-2 font-display text-lg text-ivory">
+                <Palette className="h-5 w-5 text-gold-light" aria-hidden="true" />
+                Choose Your Theme
+              </h2>
+              <p className="mt-1 max-w-md text-xs leading-relaxed text-muted">
+                Every proposal keeps its own theme — it travels inside her link, so it looks
+                identical on her phone. Nothing here affects your other proposals.
+              </p>
+            </div>
+            {theme.id === 'custom' ? (
+              <span className="rounded-full border border-gold/50 bg-gold/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-gold-light">
+                Custom colors active
+              </span>
+            ) : null}
+          </div>
+
+          {/* preset cards */}
+          <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-3" role="group" aria-label="Preset themes">
+            {PRESET_LIST.map((preset) => {
+              const config = PRESETS[preset.id];
+              const selected = theme.id === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => selectPreset(preset.id)}
+                  aria-pressed={selected}
+                  className="gold-ring-focus relative rounded-2xl border p-3.5 text-left transition-transform duration-200 hover:-translate-y-0.5"
+                  style={{
+                    background: `linear-gradient(135deg, ${config.background}, ${config.surface})`,
+                    borderColor: selected ? config.accent : 'rgba(255,255,255,0.14)',
+                    boxShadow: selected ? `0 0 0 1px ${config.accent}, 0 8px 24px rgba(0,0,0,0.45)` : undefined,
+                  }}
+                >
+                  {selected ? (
+                    <span
+                      className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full"
+                      style={{ backgroundColor: config.accent, color: config.buttonText }}
+                      aria-hidden="true"
+                    >
+                      <Check className="h-3 w-3" />
+                    </span>
+                  ) : null}
+                  <span className="flex items-center gap-1.5" aria-hidden="true">
+                    {[config.accent, config.accentSecondary, config.buttonBg, config.butterfly].map((c, i) => (
+                      <span
+                        key={i}
+                        className="h-5 w-5 rounded-full border border-white/25"
+                        style={{ backgroundColor: c }}
+                      />
+                    ))}
+                  </span>
+                  <span className="mt-2.5 block font-display text-[15px]" style={{ color: config.text }}>
+                    {preset.label}
+                  </span>
+                  <span className="mt-0.5 block text-[11px] leading-snug" style={{ color: config.muted }}>
+                    {preset.tagline}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* saved custom themes */}
+          {savedThemes.length > 0 ? (
+            <div className="mt-6">
+              <h3 className="text-sm font-semibold text-ivory">Your saved custom themes</h3>
+              <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-3">
+                {savedThemes.map((entry) => {
+                  const config = entry.config;
+                  const selected = theme.id === 'custom' && savedThemes[0]?.id === entry.id && theme.accent === config.accent && theme.background === config.background;
+                  return (
+                    <div
+                      key={entry.id}
+                      className="relative rounded-2xl border p-3.5"
+                      style={{
+                        background: `linear-gradient(135deg, ${config.background}, ${config.surface})`,
+                        borderColor: selected ? config.accent : 'rgba(255,255,255,0.14)',
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => selectSavedTheme(entry)}
+                        aria-pressed={selected}
+                        className="gold-ring-focus block w-full rounded-xl text-left"
+                      >
+                        <span className="flex items-center gap-1.5" aria-hidden="true">
+                          {[config.accent, config.accentSecondary, config.buttonBg, config.butterfly].map((c, i) => (
+                            <span key={i} className="h-5 w-5 rounded-full border border-white/25" style={{ backgroundColor: c }} />
+                          ))}
+                        </span>
+                        <span className="mt-2.5 block font-display text-[15px]" style={{ color: config.text }}>
+                          {entry.name}
+                        </span>
+                        <span className="mt-0.5 block text-[11px]" style={{ color: config.muted }}>
+                          Custom colors
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteSavedTheme(entry.id)}
+                        aria-label={`Delete ${entry.name}`}
+                        className="gold-ring-focus absolute right-2 top-2 rounded-full p-1.5 text-white/70 transition-colors hover:bg-black/30 hover:text-white"
+                        style={{ color: config.muted }}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
+          {/* custom color editor */}
+          <div className="mt-7 border-t border-gold/15 pt-6">
+            <h3 className="font-display text-base text-ivory">Customize Colors</h3>
+            <p className="mt-1 text-xs text-muted">
+              Pick any color — backgrounds, accents, text, buttons, butterflies and celebration
+              colors update in the live preview instantly.
+            </p>
+
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              {COLOR_FIELDS.map(({ key, label }) => (
+                <div key={key} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-ink/40 px-3 py-2.5">
+                  <input
+                    type="color"
+                    aria-label={label}
+                    value={theme[key]}
+                    onChange={(e) => handleColorChange(key, e.target.value)}
+                    className="gold-ring-focus h-11 w-14 shrink-0 cursor-pointer rounded-lg border border-white/15 bg-transparent p-1"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-ivory">{label}</p>
+                    <code className="text-xs uppercase tracking-wide text-muted">{theme[key]}</code>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={resetColors}
+                className="gold-ring-focus inline-flex min-h-[44px] items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm font-medium text-ivory transition hover:border-gold/40 hover:text-gold-light"
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                Reset colors
+              </button>
+              <button
+                type="button"
+                onClick={saveCustomTheme}
+                className="gold-ring-focus inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gradient-to-r from-gold-deep via-gold to-gold-light px-4 py-2 text-sm font-bold text-ink transition hover:brightness-110"
+              >
+                <Save className="h-4 w-4" aria-hidden="true" />
+                Save custom theme
+              </button>
+              {themeNotice ? (
+                <p className="flex items-center gap-1.5 text-sm text-gold-light" role="status">
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                  {themeNotice}
+                </p>
+              ) : null}
+            </div>
+          </div>
+
+          {/* live preview */}
+          <div className="mt-8 border-t border-gold/15 pt-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="font-display text-base text-ivory">Live Preview</h3>
+              <div className="flex rounded-full border border-white/10 p-1" role="group" aria-label="Preview device">
+                {([
+                  { value: 'mobile', label: 'Mobile', icon: Smartphone },
+                  { value: 'desktop', label: 'Desktop', icon: Monitor },
+                ] as const).map((option) => {
+                  const active = previewDevice === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => setPreviewDevice(option.value)}
+                      aria-pressed={active}
+                      className={`gold-ring-focus inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                        active ? 'bg-gold text-ink' : 'text-muted hover:text-ivory'
+                      }`}
+                    >
+                      <option.icon className="h-3.5 w-3.5" aria-hidden="true" />
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="mt-4">
+              <ThemePreview theme={theme} name={tidyName(name)} poem={poem} device={previewDevice} />
+            </div>
+            <p className="mt-3 text-center text-xs text-muted/85">
+              Intro · letter · butterflies · YES/NO · celebration — saved with this proposal and
+              carried inside her link.
+            </p>
+          </div>
         </section>
 
         {error ? (

@@ -78,7 +78,7 @@ export default function IntroScene({ name, onOpen }: IntroSceneProps) {
           <GoldButton onClick={onOpen} className="min-h-[56px] px-9 text-lg">
             <MailOpen className="h-5 w-5" aria-hidden="true" />
             Open My Letter
-            <Heart className="h-5 w-5 fill-ink" aria-hidden="true" />
+            <Heart className="h-5 w-5" style={{ fill: 'rgb(var(--color-btn-text))' }} aria-hidden="true" />
           </GoldButton>
         </motion.div>
       </motion.div>

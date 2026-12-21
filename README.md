@@ -8,7 +8,7 @@ You enter her name in a private dashboard, shape a personalized poem around it, 
 2. **The love letter** — your poem revealed line by line, with your own P.S. line if you add one.
 3. **The butterflies** — two golden butterflies fly in from opposite sides and settle above *“AMARA, WILL YOU BE MY GIRLFRIEND?”*
 4. **The famous buttons** — every playful **NO** makes **YES** grow (eventually filling her screen), with teasing pleas along the way. She can always decline honestly via a gentle opt-out — never trapped.
-5. **The celebration** — “YAAAAAY!”, falling petals, blooming golden flowers, rising hearts, and dancing butterflies when she says YES.
+5. **The celebration** — “YAAAAAY!”, falling petals, blooming flowers, rising hearts, and dancing butterflies when she says YES. The letter then closes itself after 30 seconds, settling on a graceful closing screen (with a *Relive the celebration* button).
 
 Soft romantic music starts after her first tap (browser autoplay rules), with a mute toggle she controls. Reduced-motion preferences are respected throughout.
 
@@ -27,12 +27,25 @@ Good to know:
 - Send the **full** link exactly as copied (including the `#d=…` part) — if a messaging app trims it, the letter can’t reassemble. The recipient page says so kindly if that ever happens.
 - No environment variables or credentials are required to run or deploy.
 
+## Themes — every proposal wears its own colors
+
+In the dashboard’s **Choose Your Theme** section you can dress each proposal individually:
+
+- **6 presets** — Black & Gold, Blush Pink, Purple Fantasy, Red Romance, Pearl White, Emerald Green — each with a visual swatch card.
+- **Customize Colors** — native pickers (with HEX values shown) for background, primary/secondary accents, main text, button background/text, butterfly, celebration flowers and particles. **Reset colors** returns to the preset; **Save custom theme** keeps your creations in a reusable library on this device.
+- **Live preview** — intro, letter, butterfly question, and celebration re-skin instantly as you pick, switchable between mobile and desktop widths.
+
+Themes adapt the artwork too: pink butterflies and rose petals, purple magical particles, red roses/hearts, pearl-white flowers with silver dust, emerald butterflies with gold petals and flowers.
+
+Each proposal stores its own theme, and the theme **travels inside its self-contained link**, so her phone shows the exact same design. Links created before themes existed simply render in Black & Gold.
+
 ## Tech stack
 
 - **React + Vite + TypeScript**
 - **Tailwind CSS** (custom black-and-gold palette: `#080808`, `#121212`, `#D4AF37`, `#F5DE9A`, `#F5F0E6`, `#B8B0A0`)
 - **Framer Motion** · **Lucide icons** · **React Router**
 - **Browser web storage** (`localStorage`) for all persistence — zero backend
+- **CSS-variable theming** — each proposal’s theme sets custom properties that re-skin every scene
 
 ## Routes
 
@@ -80,7 +93,7 @@ Music only starts after she taps *Open My Letter* (autoplay policy), the toggle 
 
 ```
 src/
-  lib/        proposalService (web storage) · linkPayload (self-contained links) · poem generator · local auth · music engine
+  lib/        proposalService (web storage) · linkPayload (self-contained links incl. theme) · theme engine (presets/custom) · poem generator · local auth · music engine
   scenes/     Intro · Letter · Question (butterflies + YES/NO) · Celebration · gentle decline
   components/ Particles · Butterfly · CelebrationDecor (petals/flowers/hearts) · MusicToggle · UI primitives
   pages/      Home · ProposalPage (recipient) · admin/ (login, dashboard, create/edit)
@@ -88,7 +101,8 @@ src/
 
 ## Testing checklist (manual, ~2 minutes)
 
-1. `npm test` — 19 unit tests cover poem personalization, slug uniqueness/format, self-contained link encoding (including on a device with empty storage), and the full create → open → answer → edit → delete lifecycle.
+1. `npm test` — 36 unit tests cover poem personalization, slug uniqueness/format, self-contained link encoding (including on a device with empty storage), every preset theme, custom-color retention, per-proposal theme isolation, legacy links defaulting to Black & Gold, and the full create → open → answer → edit → delete lifecycle.
 2. Open `/proposal/demo-amara?preview=1` on your phone: scenes advance, butterflies fly in, NO grows YES, honest decline works, YES celebrates; music toggle works after *Open My Letter*.
 3. Sign in at `/admin`, create proposals for two different names, copy both **full** links, and confirm each opens the correct name/poem — including in a private/incognito window, where your browser storage doesn’t exist.
-4. `npm run build` must pass cleanly (TypeScript strict) before deploying.
+4. In the dashboard, pick a preset and a custom color, save, then open the copied link in an incognito window — the theme must match exactly. Tap YES and watch the 30-second closing countdown.
+5. `npm run build` must pass cleanly (TypeScript strict) before deploying.
